@@ -57,6 +57,21 @@ if [[ -n "$rawbar" ]]; then
     exit 1
 fi
 
+# —— 规则：生产 QML 必须打进运行时资源 ——
+# build.rs 是显式清单；源码目录里能找到只说明 qmllint 能检查，不代表 qrc 里有。
+unregistered=""
+while IFS= read -r file; do
+    rel="${file#kichi/}"
+    if ! grep -Fq "\"$rel\"" kichi/build.rs; then
+        unregistered+="$file"$'\n'
+    fi
+done < <(find kichi/qml -type f -name '*.qml' -not -path '*/tests/*' | sort)
+if [[ -n "$unregistered" ]]; then
+    echo "qml-lint: 生产 QML 未登记到 kichi/build.rs 的 QML_FILES：" >&2
+    printf '%s' "$unregistered" >&2
+    exit 1
+fi
+
 # —— 规则：QML 暴露名不能冲突 ——
 # qproperty 与 qinvokable 共用 QML 命名空间；重名时属性会遮住同名方法，
 # 构建和静态检查仍然通过，直到用户点击才报 "not a function"。

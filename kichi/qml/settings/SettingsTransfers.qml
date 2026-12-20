@@ -65,7 +65,7 @@ ColumnLayout {
             title: qsTr("同时下载任务数")
             description: qsTr("跨任务与文件夹内共用，范围 1–8。")
 
-            SpinBox {
+            KSpinBox {
                 id: parallelBox
                 objectName: "settingsDownloadParallel"
                 from: 1
@@ -85,7 +85,7 @@ ColumnLayout {
             title: qsTr("单文件连接数")
             description: qsTr("大文件的分片连接数；1 表示不分片，范围 1–8。")
 
-            SpinBox {
+            KSpinBox {
                 id: connectionsBox
                 objectName: "settingsDownloadConnections"
                 from: 1
@@ -108,7 +108,7 @@ ColumnLayout {
             RowLayout {
                 spacing: theme.gapXs
 
-                SpinBox {
+                KSpinBox {
                     id: rateBox
                     objectName: "settingsDownloadRate"
                     from: 0
@@ -157,7 +157,7 @@ ColumnLayout {
             title: qsTr("同时上传任务数")
             description: qsTr("单文件任务跨批共用；文件夹批次独占启动、批内共用，范围 1–8。")
 
-            SpinBox {
+            KSpinBox {
                 id: uploadParallelBox
                 objectName: "settingsUploadParallel"
                 from: 1
@@ -180,7 +180,7 @@ ColumnLayout {
             RowLayout {
                 spacing: theme.gapXs
 
-                SpinBox {
+                KSpinBox {
                     id: uploadRateBox
                     objectName: "settingsUploadRate"
                     from: 0

@@ -116,7 +116,8 @@ Item {
         // 文件页视图切换
         list: "M9 6l11 0 M9 12l11 0 M9 18l11 0 M5 6l0 .01 M5 12l0 .01 M5 18l0 .01",
         "layout-grid": "M4 4h6v6h-6z M14 4h6v6h-6z M4 14h6v6h-6z M14 14h6v6h-6z",
-        // 下拉框箭头
+        // 下拉框与数字输入框箭头
+        "chevron-up": "M6 15l6 -6l6 6",
         "chevron-down": "M6 9l6 6l6 -6",
         "chevron-right": "M9 6l6 6l-6 6",
         "chevron-left": "M15 6l-6 6l6 6",

@@ -51,6 +51,7 @@ const QML_FILES: &[&str] = &[
     "qml/components/KSectionTitle.qml",
     "qml/components/KSettingsGroup.qml",
     "qml/components/KSettingsRow.qml",
+    "qml/components/KSpinBox.qml",
     "qml/components/KStatusBadge.qml",
     "qml/components/KStepper.qml",
     "qml/components/KTableHeader.qml",
