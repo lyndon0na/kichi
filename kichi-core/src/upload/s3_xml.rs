@@ -23,7 +23,7 @@ pub(super) fn parse_list_parts(xml: &str) -> Result<ListPartsPage, Error> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(event)) => {
-                let name = event.local_name().as_ref().to_vec();
+                let name = event.local_name().as_ref().as_bytes().to_vec();
                 if name == b"Part" {
                     current = Some(UploadPart {
                         number: 0,
@@ -42,13 +42,13 @@ pub(super) fn parse_list_parts(xml: &str) -> Result<ListPartsPage, Error> {
                 }
             }
             Ok(Event::Text(event)) if !field.is_empty() => {
-                text.push_str(&String::from_utf8_lossy(event.as_ref()));
+                text.push_str(event.as_ref());
             }
             Ok(Event::GeneralRef(event)) if !field.is_empty() => {
-                push_xml_ref(&mut text, event.as_ref());
+                push_xml_ref(&mut text, event.as_ref().as_bytes());
             }
             Ok(Event::End(event)) => {
-                let name = event.local_name().as_ref().to_vec();
+                let name = event.local_name().as_ref().as_bytes().to_vec();
                 if name == b"Part" {
                     let Some(part) = current.take() else {
                         return Err(Error::ApiChanged("分片列表缺少分片内容".to_owned()));
@@ -135,16 +135,16 @@ pub(super) fn xml_text(xml: &[u8], tag: &[u8]) -> Option<String> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(event)) => {
-                in_wanted = event.name().as_ref() == tag;
+                in_wanted = event.name().as_ref().as_bytes() == tag;
                 if in_wanted {
                     out.clear();
                 }
             }
             Ok(Event::Text(event)) if in_wanted => {
-                out.push_str(&String::from_utf8_lossy(event.as_ref()));
+                out.push_str(event.as_ref());
             }
             Ok(Event::GeneralRef(event)) if in_wanted => {
-                let reference = event.as_ref();
+                let reference = event.as_ref().as_bytes();
                 match reference {
                     b"amp" => out.push('&'),
                     b"lt" => out.push('<'),
@@ -159,7 +159,7 @@ pub(super) fn xml_text(xml: &[u8], tag: &[u8]) -> Option<String> {
                     }
                 }
             }
-            Ok(Event::End(event)) if event.name().as_ref() == tag && in_wanted => {
+            Ok(Event::End(event)) if event.name().as_ref().as_bytes() == tag && in_wanted => {
                 return Some(out);
             }
             Ok(Event::Eof) | Err(_) => break,

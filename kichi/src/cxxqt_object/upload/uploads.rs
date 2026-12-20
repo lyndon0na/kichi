@@ -550,13 +550,13 @@ mod tests {
         let torrent = dir.join("sample.TORRENT");
         std::fs::write(&torrent, b"d4:infod4:name4:test6:lengthi1e6:pieces3:abcee")
             .expect("写种子文件");
-        let first_uri = ashpd::url::Url::from_file_path(&first)
+        let first_uri = url::Url::from_file_path(&first)
             .expect("文件路径转 URI")
             .to_string();
-        let second_uri = ashpd::url::Url::from_file_path(&second)
+        let second_uri = url::Url::from_file_path(&second)
             .expect("文件路径转 URI")
             .to_string();
-        let torrent_uri = ashpd::url::Url::from_file_path(&torrent)
+        let torrent_uri = url::Url::from_file_path(&torrent)
             .expect("文件路径转 URI")
             .to_string();
         let dropped = classify_dropped_uris([

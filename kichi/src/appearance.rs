@@ -118,7 +118,7 @@ fn watch(first_tx: mpsc::Sender<Appearance>) {
     }
 }
 
-fn read(settings: &mut Option<Settings<'_>>) -> Appearance {
+fn read(settings: &mut Option<Settings>) -> Appearance {
     let mut appearance = Appearance::default();
 
     if let Some(settings) = settings.as_ref() {

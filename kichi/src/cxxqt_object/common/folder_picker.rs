@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use ashpd::desktop::file_chooser::{FileFilter, SelectedFiles};
-use ashpd::url::Url;
+use url::Url;
 
 /// 打开系统目录选择器。
 ///
@@ -126,11 +126,14 @@ pub(crate) fn choose_folders(start: &Path) -> Result<Vec<PathBuf>, String> {
     }
 }
 
-fn path_from_uri(uri: &Url) -> Result<PathBuf, String> {
-    if uri.scheme() != "file" {
+fn path_from_uri(uri: &ashpd::Uri) -> Result<PathBuf, String> {
+    let parsed = Url::parse(uri.as_str())
+        .map_err(|_| format!("无法把系统选择器返回的地址转换为本地路径：{uri}"))?;
+    if parsed.scheme() != "file" {
         return Err(format!("系统选择器返回了非本地路径：{uri}"));
     }
-    uri.to_file_path()
+    parsed
+        .to_file_path()
         .map_err(|_| format!("无法把系统选择器返回的地址转换为本地路径：{uri}"))
 }
 
@@ -151,11 +154,11 @@ pub(crate) fn drop_path_from_uri(uri: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::{drop_path_from_uri, path_from_uri};
-    use ashpd::url::Url;
+    use ashpd::Uri;
 
     #[test]
     fn local_uri_becomes_a_path() {
-        let uri = Url::parse("file:///tmp/kichi%20downloads").expect("URI");
+        let uri = Uri::parse("file:///tmp/kichi%20downloads").expect("URI");
         assert_eq!(
             path_from_uri(&uri).expect("local path"),
             std::path::PathBuf::from("/tmp/kichi downloads")
@@ -164,7 +167,7 @@ mod tests {
 
     #[test]
     fn non_file_uri_is_rejected() {
-        let uri = Url::parse("https://example.com/downloads").expect("URI");
+        let uri = Uri::parse("https://example.com/downloads").expect("URI");
         assert!(path_from_uri(&uri).is_err());
     }
 

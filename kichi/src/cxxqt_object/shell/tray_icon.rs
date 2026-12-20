@@ -33,7 +33,12 @@ pub(crate) fn icon_pixmaps() -> Vec<ksni::Icon> {
 
 /// 解析内嵌 SVG。
 fn parse() -> Option<resvg::usvg::Tree> {
-    resvg::usvg::Tree::from_str(SVG, &resvg::usvg::Options::default()).ok()
+    resvg::usvg::Tree::from_str(
+        SVG,
+        &resvg::usvg::Options::default(),
+        &resvg::usvg::Resolvers::default(),
+    )
+    .ok()
 }
 
 /// 画一张 `size × size` 的图标。

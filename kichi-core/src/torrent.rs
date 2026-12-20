@@ -93,7 +93,7 @@ pub fn parse_torrent_bytes(bytes: &[u8]) -> Result<TorrentInfo, Error> {
 
     let info_span = top_level_info_span(data)?;
     let fields = info_fields(&data[info_span.clone()])?;
-    let info_hash = format!("{:x}", Sha1::digest(&data[info_span]));
+    let info_hash = sha1_hex(&data[info_span]);
 
     Ok(TorrentInfo {
         name: fields.name,
@@ -105,6 +105,11 @@ pub fn parse_torrent_bytes(bytes: &[u8]) -> Result<TorrentInfo, Error> {
 
 fn parse_error(reason: &str) -> Error {
     Error::Other(format!("无法解析 .torrent：{reason}"))
+}
+
+fn sha1_hex(bytes: &[u8]) -> String {
+    let digest = Sha1::digest(bytes);
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 struct Parser<'a> {
@@ -422,7 +427,7 @@ mod tests {
         assert_eq!(parsed.name, "示例电影");
         assert_eq!(parsed.total_size, 1024);
         assert_eq!(parsed.file_count, 1);
-        assert_eq!(parsed.info_hash, format!("{:x}", Sha1::digest(&info)));
+        assert_eq!(parsed.info_hash, sha1_hex(&info));
         assert_eq!(
             parsed.magnet(),
             format!("magnet:?xt=urn:btih:{}", parsed.info_hash)
@@ -448,7 +453,7 @@ mod tests {
         let mut torrent = wrap_torrent(&info);
         torrent.extend_from_slice(b"\r\n\0");
         let parsed = parse_torrent_bytes(&torrent).expect("允许尾部空白");
-        assert_eq!(parsed.info_hash, format!("{:x}", Sha1::digest(&info)));
+        assert_eq!(parsed.info_hash, sha1_hex(&info));
     }
 
     #[test]
