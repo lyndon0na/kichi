@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "../components"
 import "../core"
 
-// 登录后的固定导航栏：顶部用「文件 | 传输」分段滑块切换分组，
+// 登录后的固定导航栏：顶部分段滑块把「文件 | 传输」和右侧云下载快捷入口收在同一条轨道里，
 // 下方只显示当前分组的入口：
 //   文件：我的文件 / 最近保存 / 播放历史 / 已加星标 / 分享 / 回收站
 //   传输：上传 / 下载 / 云下载
@@ -67,6 +67,7 @@ Rectangle {
     ]
 
     signal pageRequested(int pageIndex)
+    signal newTaskRequested()
     signal settingsRequested()
 
     KTheme { id: theme }
@@ -82,7 +83,7 @@ Rectangle {
         anchors.margins: theme.gapMd
         spacing: theme.gapXs
 
-        // 分组滑块：视觉沿用分段控件语言（浅色轨道、淡强调色滑块、短动画）。
+        // 分组滑块：文件 / 传输 / 云下载共用同一条轨道，视觉上是一个整体。
         Rectangle {
             id: groupSegment
 
@@ -228,7 +229,39 @@ Rectangle {
                         Item { Layout.fillWidth: true }
                     }
                 }
+
+                // 云下载是动作入口，用细竖线和分组切换隔开，但仍在同一条轨道里。
+                Rectangle {
+                    objectName: "sidebarGroupDivider"
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 14
+                    color: theme.hairline
+                }
+
+                KIconButton {
+                    id: cloudDownloadButton
+
+                    objectName: "sidebarCloudDownloadButton"
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 32
+                    iconName: "cloud-download"
+                    iconSize: 16
+                    iconOpacity: 0.7
+                    Accessible.name: qsTr("云下载")
+                    Accessible.description: qsTr("新建云下载任务")
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("新建云下载任务")
+                    onClicked: bar.newTaskRequested()
+                }
             }
+        }
+
+        // 分段滑块与导航列表之间留出呼吸空间：加上布局上下两侧的 gapXs，
+        // 实际间距正好是一档 gapMd。
+        Item {
+            objectName: "sidebarNavTopGap"
+            Layout.preferredHeight: theme.gapXs
         }
 
         Repeater {

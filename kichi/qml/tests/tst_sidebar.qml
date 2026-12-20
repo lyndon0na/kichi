@@ -38,6 +38,11 @@ TestCase {
     }
 
     SignalSpy {
+        id: newTaskSpy
+        signalName: "newTaskRequested"
+    }
+
+    SignalSpy {
         id: settingsSpy
         signalName: "settingsRequested"
     }
@@ -58,12 +63,14 @@ TestCase {
         })
         verify(sidebar !== null, "SideBar 创建失败")
         pageSpy.target = sidebar
+        newTaskSpy.target = sidebar
         settingsSpy.target = sidebar
         wait(50)
     }
 
     function cleanup() {
         pageSpy.target = null
+        newTaskSpy.target = null
         settingsSpy.target = null
         if (sidebar)
             sidebar.destroy()
@@ -162,6 +169,55 @@ TestCase {
                             - transferTab.mapToItem(indicator.parent, 0, 0).x) <= 0.5
                    && Math.abs(indicator.width - transferTab.width) <= 0.5
         }, 1000, "选中指示器没有跟住传输分组")
+    }
+
+    function test_cloud_download_shortcut_right_of_group_switch() {
+        const groupSwitch = findChild(sidebar, "sidebarGroupSwitch")
+        const cloudButton = findChild(sidebar, "sidebarCloudDownloadButton")
+        verify(groupSwitch !== null && cloudButton !== null,
+               "缺少分组滑块或云下载快捷按钮")
+
+        const transferTab = transferGroupButton()
+        const divider = findChild(sidebar, "sidebarGroupDivider")
+        verify(divider !== null, "传输与云下载之间缺少分隔线")
+        const switchWidth = groupSwitch.width
+        const buttonLeft = cloudButton.mapToItem(groupSwitch, 0, 0).x
+        const buttonRight = cloudButton.mapToItem(groupSwitch, cloudButton.width, 0).x
+        const transferRight = transferTab.mapToItem(groupSwitch, transferTab.width, 0).x
+        const dividerLeft = divider.mapToItem(groupSwitch, 0, 0).x
+        const dividerRight = divider.mapToItem(groupSwitch, divider.width, 0).x
+        verify(buttonLeft >= 0 && buttonRight <= switchWidth,
+               "云下载按钮应包在分组滑块轨道内部")
+        verify(dividerLeft >= transferRight && buttonLeft >= dividerRight,
+               "分隔线应位于传输分段与云下载按钮之间")
+        verify(divider.height > divider.width, "分隔线应为竖线")
+        compare(groupSwitch.width > 0, true, "分组滑块应保持可见宽度")
+
+        const switchBottom = groupSwitch.mapToItem(
+            sidebar, 0, groupSwitch.height).y
+        const firstNavTop = navItem(pages.files).mapToItem(sidebar, 0, 0).y
+        verify(firstNavTop - switchBottom >= 10,
+               "分组滑块与首个导航项之间应留出间距")
+
+        compare(cloudButton.checked, false)
+        pageSpy.clear()
+        newTaskSpy.clear()
+        mouseClick(cloudButton, cloudButton.width / 2, cloudButton.height / 2)
+        wait(50)
+        compare(newTaskSpy.count, 1, "点击云下载应请求新建任务")
+        compare(pageSpy.count, 0, "点击云下载不能跳转页面")
+        compare(sidebar.currentIndex, pages.files)
+
+        // 已停留在云下载页时同样只弹新建任务框，不重复切页。
+        sidebar.currentIndex = pages.cloudDownload
+        wait(50)
+        pageSpy.clear()
+        newTaskSpy.clear()
+        mouseClick(cloudButton, cloudButton.width / 2, cloudButton.height / 2)
+        wait(50)
+        compare(newTaskSpy.count, 1)
+        compare(pageSpy.count, 0)
+        compare(sidebar.currentIndex, pages.cloudDownload)
     }
 
     function test_group_click_remembers_last_page_and_defaults() {

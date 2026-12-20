@@ -230,6 +230,22 @@ ApplicationWindow {
                 onPageRequested: function (index) {
                     root.navigateTo(index)
                 }
+                onNewTaskRequested: {
+                    // 文件页按当前目录落盘；其它页面沿用官方默认下载目录。
+                    if (root.currentPage === pageIds.files && backend) {
+                        const crumbs = backend.breadcrumb || []
+                        const parts = []
+                        for (let i = 0; i < crumbs.length; ++i)
+                            parts.push(String(crumbs[i]))
+                        const folderPath = parts.length > 0
+                                         ? parts.join(" / ") : qsTr("全部文件")
+                        cloudDownloadPage.openNewTaskDialog(
+                            backend.currentDirId, folderPath,
+                            backend.currentPath())
+                    } else {
+                        cloudDownloadPage.openNewTaskDialog()
+                    }
+                }
                 onSettingsRequested: root.openSettings()
             }
 
