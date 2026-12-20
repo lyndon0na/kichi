@@ -315,7 +315,11 @@ TestCase {
         tryCompare(findChild(tile2, "thumbnailEffect"), "visible", true, 3000)
 
         compare(thumbnail.localUris.length, 3, "目录缩略图最多三张")
-        compare(findChild(thumbnail, "thumbnailFrame").radius, 3)
+        const frame = findChild(thumbnail, "thumbnailFrame")
+        compare(frame.radius, 3)
+        compare(frame.antialiasing, true)
+        compare(frame.layer.enabled, true, "叠放照片必须由父层统一抗锯齿")
+        compare(frame.layer.samples, 4)
         compare(thumbnail.folderHasMedia, true)
         compare(thumbnail.folderCoverTop, Math.round(thumbnail.height * 0.78))
         compare(frontCover.visible, true)
@@ -419,6 +423,8 @@ TestCase {
         compare(thumbnail.folderCoverTop, Math.round(thumbnail.height * 0.26))
         compare(findChild(thumbnail, "folderFrontCover").visible, true)
         compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, false)
+        compare(findChild(thumbnail, "thumbnailFrame").layer.enabled, false,
+                "没有叠放照片时不启用离屏层")
     }
 
     function test_folder_failure_keeps_shell_without_tiles() {

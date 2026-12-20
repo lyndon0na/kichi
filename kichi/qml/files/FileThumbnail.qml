@@ -235,6 +235,11 @@ Item {
                ? control.theme.surfaceRaised
                : control.theme.surfaceClear
         clip: true
+        antialiasing: true
+        // 旋转照片交给未旋转的父层统一做 MSAA；圆角遮罩采样只平滑
+        // 遮罩自身，不能覆盖子项旋转后的几何边缘。
+        layer.enabled: control.showFolderSurface && control.localUris.length > 1
+        layer.samples: 4
 
         ThumbnailImageTile {
             id: tile0
