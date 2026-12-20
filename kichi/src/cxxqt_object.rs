@@ -250,10 +250,14 @@ pub mod qobject {
         /// 文件夹子行快照是否有效（false 时父行不可展开）
         #[qproperty(bool, transfer_detail_active, cxx_name = "transferDetailActive", READ, NOTIFY = changed)]
         #[qproperty(i32, download_active, cxx_name = "downloadActive", READ, NOTIFY = changed)]
-        /// 全部历史里有没有「所有行都已结束」的批次（清空按钮据此置灰）
-        #[qproperty(bool, transfer_has_finished, cxx_name = "transferHasFinished", READ, NOTIFY = changed)]
-        /// 是否存在可批量重试的失败记录（页头按钮据此显示）
-        #[qproperty(bool, transfer_has_retryable, cxx_name = "transferHasRetryable", READ, NOTIFY = changed)]
+        /// 下载历史里有没有「所有行都已结束」的批次（下载页清空按钮据此显示）
+        #[qproperty(bool, download_has_finished, cxx_name = "downloadHasFinished", READ, NOTIFY = changed)]
+        /// 上传历史里有没有「所有行都已结束」的批次（上传页清空按钮据此显示）
+        #[qproperty(bool, upload_has_finished, cxx_name = "uploadHasFinished", READ, NOTIFY = changed)]
+        /// 下载方向是否存在可批量重试的失败记录（下载页批量重试据此显示）
+        #[qproperty(bool, download_has_retryable, cxx_name = "downloadHasRetryable", READ, NOTIFY = changed)]
+        /// 上传方向是否存在可批量重试的失败记录（上传页批量重试据此显示）
+        #[qproperty(bool, upload_has_retryable, cxx_name = "uploadHasRetryable", READ, NOTIFY = changed)]
         #[qproperty(QString, download_dir, cxx_name = "downloadDir", READ, NOTIFY = changed)]
         #[qproperty(i32, download_parallel, cxx_name = "downloadParallel", READ, NOTIFY = changed)]
         #[qproperty(i32, download_connections, cxx_name = "downloadConnections", READ, NOTIFY = changed)]
@@ -964,25 +968,25 @@ pub mod qobject {
         #[cxx_name = "cancelDownloads"]
         fn cancel_downloads(self: Pin<&mut Self>);
 
-        /// 取消传输页里所有下载与上传；上传会丢弃断点，之后只能从头重试
+        /// 按方向取消全部任务（"upload" / "download"）；上传会丢弃断点，之后只能从头重试
         #[qinvokable]
         #[cxx_name = "cancelAllTransfers"]
-        fn cancel_all_transfers(self: Pin<&mut Self>);
+        fn cancel_all_transfers(self: Pin<&mut Self>, direction: QString);
 
-        /// 清空完成 / 失败 / 已取消的整批记录；进行中、排队与已中断保留
+        /// 按方向清空完成 / 失败 / 已取消的整批记录；进行中、排队与已中断保留
         #[qinvokable]
         #[cxx_name = "clearFinishedTransfers"]
-        fn clear_finished_transfers(self: Pin<&mut Self>);
+        fn clear_finished_transfers(self: Pin<&mut Self>, direction: QString);
 
         /// 重试一条失败 / 已中断的传输记录（文件级回到原下载目录；文件夹整批重来）
         #[qinvokable]
         #[cxx_name = "retryTransfer"]
         fn retry_transfer(self: Pin<&mut Self>, key: QString);
 
-        /// 重试全部失败记录；文件夹内的失败子文件逐条重试
+        /// 按方向重试全部失败记录（"upload" / "download"）；文件夹内的失败子文件逐条重试
         #[qinvokable]
         #[cxx_name = "retryFailedTransfers"]
-        fn retry_failed_transfers(self: Pin<&mut Self>);
+        fn retry_failed_transfers(self: Pin<&mut Self>, direction: QString);
 
         /// 从历史里移除一条已结束 / 已中断的顶层记录（不删除本地文件或断点）
         #[qinvokable]
@@ -1777,10 +1781,14 @@ pub struct KichiRust {
     pub(crate) transfer_detail_active: bool,
     /// 进行中（排队 + 准备中 + 下载中）的传输条数：侧栏徽标
     pub(crate) download_active: i32,
-    /// 全部历史里有没有可清的已结束批次（不按日期收窄）
-    pub(crate) transfer_has_finished: bool,
-    /// 是否存在可批量重试的失败记录
-    pub(crate) transfer_has_retryable: bool,
+    /// 下载历史里有没有可清的已结束批次（不按日期收窄）
+    pub(crate) download_has_finished: bool,
+    /// 上传历史里有没有可清的已结束批次（不按日期收窄）
+    pub(crate) upload_has_finished: bool,
+    /// 下载方向是否存在可批量重试的失败记录
+    pub(crate) download_has_retryable: bool,
+    /// 上传方向是否存在可批量重试的失败记录
+    pub(crate) upload_has_retryable: bool,
     /// 有批次在准备（读目录）或执行；QML 不再拿它禁用下载入口
     pub(crate) download_running: bool,
     /// 排队中的批次数（不含正在跑的那一批）
@@ -2105,8 +2113,10 @@ impl Default for KichiRust {
             transfer_detail: QVariantList::default(),
             transfer_detail_active: false,
             download_active: 0,
-            transfer_has_finished: false,
-            transfer_has_retryable: false,
+            download_has_finished: false,
+            upload_has_finished: false,
+            download_has_retryable: false,
+            upload_has_retryable: false,
             download_running: false,
             download_queued: 0,
             upload_queued: 0,

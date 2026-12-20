@@ -24,12 +24,16 @@ pub(crate) fn cancel_file(batch: u64, index: usize) {
     with_records(|records| cancel_file_in(records, batch, index));
 }
 
-/// 当前所有已暂停的顶层批次。
-pub(crate) fn paused_batches() -> Vec<u64> {
+/// 指定方向当前所有已暂停的顶层批次。
+pub(crate) fn paused_batches(direction: TransferDirection) -> Vec<u64> {
     with_records(|records| {
         let mut batches: Vec<u64> = records
             .iter()
-            .filter(|record| !record.child && record.state == TransferState::Paused)
+            .filter(|record| {
+                !record.child
+                    && record.state == TransferState::Paused
+                    && record.job.direction == direction
+            })
             .map(|record| record.batch)
             .collect();
         batches.sort_unstable();

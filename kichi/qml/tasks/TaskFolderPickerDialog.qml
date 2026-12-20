@@ -129,7 +129,7 @@ KDialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: qsTr("选择离线任务下载完成后的保存文件夹。")
+            text: qsTr("选择云下载任务完成后的保存文件夹。")
             color: picker.theme.textPrimary
             font.pixelSize: picker.theme.fontBody
         }

@@ -102,7 +102,7 @@ Item {
                 Label {
                     objectName: "uploadDropTitle"
                     Layout.fillWidth: true
-                    text: qsTr("松开以上传或添加离线任务到 %1").arg(
+                    text: qsTr("松开以上传或添加云下载到 %1").arg(
                               root.destinationName || qsTr("当前文件夹"))
                     color: theme.textPrimary
                     font.pixelSize: theme.fontSection
@@ -113,7 +113,7 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("普通文件 / 文件夹会上传；.torrent 会解析并加入离线任务。符号链接和特殊文件会跳过")
+                    text: qsTr("普通文件 / 文件夹会上传；.torrent 会解析并加入云下载。符号链接和特殊文件会跳过")
                     color: theme.textSecondary
                     font.pixelSize: theme.fontMeta
                     horizontalAlignment: Text.AlignHCenter

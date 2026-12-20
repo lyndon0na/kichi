@@ -113,11 +113,9 @@ pub(crate) fn set_session(session: u64) {
     session_slot().store(session, Ordering::SeqCst);
 }
 
-/// 「清空已完成记录」：清掉整张记录表里所有整批都是 `Done` 的记录。
-///
-/// 失败 / 已中断的批次是待重试项，暂停与进行中的批次更不能碰。
-pub(crate) fn clear_all() {
-    with_records(clear_all_in);
+/// 按方向清空已完成整批：上传页只能清上传，下载页只能清下载。
+pub(crate) fn clear_finished_for(direction: TransferDirection) {
+    with_records(|records| clear_finished_for_in(records, direction));
     prune_trees();
 }
 
@@ -187,8 +185,26 @@ pub(crate) fn evictable_batches(records: &[Transfer]) -> Vec<u64> {
 }
 
 /// 清空已完成的**整批**：正在下载 / 排队 / 暂停 / 失败 / 已中断的批次完整保留。
+#[cfg(test)]
 pub(crate) fn clear_finished_in(records: &mut Vec<Transfer>) {
     let removable = finished_batches(records);
+    if removable.is_empty() {
+        return;
+    }
+    records.retain(|record| !removable.contains(&record.batch));
+}
+
+/// 只清指定方向的已完成整批，另一方向原样保留。
+pub(crate) fn clear_finished_for_in(records: &mut Vec<Transfer>, direction: TransferDirection) {
+    let removable: Vec<u64> = finished_batches(records)
+        .into_iter()
+        .filter(|batch| {
+            records
+                .iter()
+                .filter(|record| record.batch == *batch)
+                .all(|record| record.job.direction == direction)
+        })
+        .collect();
     if removable.is_empty() {
         return;
     }
@@ -198,6 +214,7 @@ pub(crate) fn clear_finished_in(records: &mut Vec<Transfer>) {
 /// 「清空已完成记录」：只清全部行都 `Done` 的整批。
 ///
 /// 与 `clear_finished_in` 同一口径；分出来只是为了让调用点说清口径。
+#[cfg(test)]
 pub(crate) fn clear_all_in(records: &mut Vec<Transfer>) {
     clear_finished_in(records);
 }

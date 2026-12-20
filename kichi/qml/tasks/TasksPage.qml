@@ -5,7 +5,8 @@ import "../components"
 import "../core"
 import "../files"
 
-// 离线任务页：任务表格由后台轮询自动刷新；新任务从页头按钮打开弹窗添加。
+// 云下载页：任务表格由后台轮询自动刷新；新任务从页头按钮打开弹窗添加。
+// 内部沿用离线任务 / tasks 命名。
 // 顶层用 Item 而非 Page：Page 自带 header/footer，放进 StackLayout 容易撑爆高度。
 Item {
     id: page
@@ -220,7 +221,7 @@ Item {
                     objectName: "tasksEmptyState"
                     anchors.centerIn: parent
                     visible: page.showEmptyState
-                    text: qsTr("暂无离线任务\n点击右上角「新任务」添加磁力链接或下载地址")
+                    text: qsTr("暂无云下载任务\n点击右上角「新任务」添加磁力链接或下载地址")
                     horizontalAlignment: Text.AlignHCenter
                     color: theme.textMuted
                     font.pixelSize: theme.fontBody
@@ -241,8 +242,9 @@ Item {
                     }
 
                     Label {
+                        objectName: "tasksLoadingLabel"
                         width: parent.width
-                        text: qsTr("正在加载离线任务…")
+                        text: qsTr("正在加载云下载任务…")
                         horizontalAlignment: Text.AlignHCenter
                         color: theme.textMuted
                         font.pixelSize: theme.fontBody
@@ -485,7 +487,7 @@ Item {
     KDialog {
         id: clearFinishedDialog
         objectName: "clearFinishedTasksDialog"
-        title: qsTr("清理已结束任务")
+        title: qsTr("清理已结束的云下载任务")
         modal: true
         anchors.centerIn: parent
         width: 420 + leftPadding + rightPadding
@@ -504,7 +506,7 @@ Item {
             objectName: "clearFinishedTasksText"
             width: 420
             wrapMode: Text.Wrap
-            text: qsTr("确定清理 %1 条已结束任务记录吗？\n"
+            text: qsTr("确定清理 %1 条已结束的云下载任务记录吗？\n"
                        + "包括已完成、失败和产物已删除；只会移除任务记录，已下载的云端文件不会删除。")
                 .arg(page.finishedCount)
         }
@@ -518,7 +520,7 @@ Item {
     KDialog {
         id: retryTaskDialog
         objectName: "retryTaskDialog"
-        title: qsTr("重新提交任务")
+        title: qsTr("重新提交云下载任务")
         modal: true
         anchors.centerIn: parent
         width: 380 + leftPadding + rightPadding
@@ -537,7 +539,7 @@ Item {
             objectName: "retryTaskText"
             width: 380
             wrapMode: Text.Wrap
-            text: qsTr("确定使用原链接重新提交任务「%1」吗？\n"
+            text: qsTr("确定使用原链接重新提交云下载任务「%1」吗？\n"
                        + "会新建一条任务记录，原任务记录保留。").arg(page.pendingRetryName)
                   + (page.pendingRetryPhase === "unknown"
                      ? qsTr("\n该任务状态未知，可能仍在下载；重新提交会再建一条任务。")
@@ -548,7 +550,7 @@ Item {
     KDialog {
         id: deleteDialog
         objectName: "deleteTaskDialog"
-        title: qsTr("删除任务")
+        title: qsTr("删除云下载任务")
         modal: true
         anchors.centerIn: parent
         width: 380 + leftPadding + rightPadding
@@ -567,7 +569,7 @@ Item {
         Label {
             width: 380
             wrapMode: Text.Wrap
-            text: qsTr("确定删除任务「%1」吗？\n只会移除这条任务记录，已下载的云端文件不会删除。")
+            text: qsTr("确定删除云下载任务「%1」吗？\n只会移除这条任务记录，已下载的云端文件不会删除。")
                 .arg(page.pendingDeleteName)
         }
     }

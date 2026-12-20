@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "../components"
 import "../core"
 
-// 传输任务页：进行中、排队和历史共用一张表。
+// 上传 / 下载页：进行中、排队和历史共用一张表，按 direction 过滤当前方向。
 //
 // 文件夹批次默认只占父行；点名称或箭头后，子文件按 index 就地插在父行下面。
 // 同一时间只展开一个文件夹。进度心跳只刷新 transferLive，不重建 ListModel。
@@ -12,6 +12,10 @@ Item {
     id: page
 
     property var backend: null
+    /// 方向视图："upload" / "download"；上传页、下载页各用一份 TransfersPage。
+    property string direction: "download"
+    readonly property bool isUpload: page.direction === "upload"
+    readonly property string directionLabel: page.isUpload ? qsTr("上传") : qsTr("下载")
     /// 主窗口宽度。响应式阈值按用户实际看到的窗口判断，不按内容区宽度判断。
     property int viewportWidth: 0
     /// 页面在前台时保留行模型；离开后释放委托和缩略图纹理，回来再按快照重建。
@@ -49,30 +53,37 @@ Item {
                                           && list.contentY < stickyBottom
 
     readonly property int activeCount: backend
-                                      ? backend.downloadActive + backend.uploadActive
+                                      ? (page.isUpload ? (backend.uploadActive || 0)
+                                                       : (backend.downloadActive || 0))
                                       : 0
     readonly property int queuedCount: backend
-                                        ? backend.downloadQueued
-                                          + (backend.uploadQueued || 0)
+                                        ? (page.isUpload ? (backend.uploadQueued || 0)
+                                                         : (backend.downloadQueued || 0))
                                         : 0
     readonly property int pausedCount: {
         var source = backend ? backend.transfers || [] : []
         var count = 0
         for (var i = 0; i < source.length; i++) {
-            if (source[i].folder !== undefined && source[i].state === "paused")
+            var item = source[i]
+            if (item.folder !== undefined && item.state === "paused"
+                    && page.matchesDirection(item))
                 count += 1
         }
         return count
     }
     readonly property int workingCount: Math.max(activeCount - queuedCount, 0)
     readonly property bool hasFinished: backend !== null
-                                         && backend.transferHasFinished
+                                         && (page.isUpload
+                                             ? backend.uploadHasFinished === true
+                                             : backend.downloadHasFinished === true)
     readonly property bool hasRetryable: backend !== null
-                                          && backend.transferHasRetryable
+                                          && (page.isUpload
+                                              ? backend.uploadHasRetryable === true
+                                              : backend.downloadHasRetryable === true)
     readonly property string statusText: {
         var parts = []
         if (workingCount > 0)
-            parts.push(qsTr("%1 项传输中").arg(workingCount))
+            parts.push(qsTr("%1 项%2中").arg(workingCount).arg(page.directionLabel))
         if (queuedCount > 0)
             parts.push(workingCount > 0 || pausedCount > 0
                        ? qsTr("%1 项等待").arg(queuedCount)
@@ -81,7 +92,7 @@ Item {
             parts.push(qsTr("%1 项已暂停").arg(pausedCount))
         if (parts.length > 0)
             return parts.join(" · ")
-        return qsTr("暂无传输任务")
+        return qsTr("暂无%1任务").arg(page.directionLabel)
     }
 
     UiMetrics { id: metrics }
@@ -129,9 +140,25 @@ Item {
         }
         if (list)
             list.positionViewAtBeginning()
+        // 上传 / 下载共用同一份后端展开快照；回到本页时重新选中自己上次展开的文件夹。
+        if (page.expandedKey.length > 0 && page.backend) {
+            if (page.sourceFolder(page.expandedKey) === null)
+                page.expandedKey = ""
+            else
+                page.backend.openTransferFolder(page.expandedKey)
+        }
         page.revision = page.backend ? page.backend.transferRevision : -1
         page.syncRows()
         scrollMemory.begin()
+    }
+
+    onDirectionChanged: {
+        page.expandedKey = ""
+        page.completedExpanded = false
+        if (!page.active)
+            return
+        page.revision = page.backend ? page.backend.transferRevision : -1
+        page.syncRows()
     }
 
     Timer {
@@ -149,6 +176,14 @@ Item {
         return map
     }
 
+    function matchesDirection(item) {
+        if (!item)
+            return false
+        if (item.state === "notice")
+            return true
+        return (item.direction || "download") === page.direction
+    }
+
     function isActivePhase(phase) {
         return phase === "queued" || phase === "preparing"
                 || phase === "running" || phase === "pausing"
@@ -164,7 +199,8 @@ Item {
     function sourceFolder(key) {
         var source = page.backend ? page.backend.transfers || [] : []
         for (var i = 0; i < source.length; i++) {
-            if (source[i].key === key && page.isExpandable(source[i]))
+            if (source[i].key === key && page.matchesDirection(source[i])
+                    && page.isExpandable(source[i]))
                 return source[i]
         }
         return null
@@ -248,7 +284,7 @@ Item {
             key: item.key,
             name: item.name,
             sourceId: item.sourceId || "",
-            direction: item.direction || "download",
+            direction: item.direction || page.direction,
             phase: item.state,
             stateText: item.stateText || "",
             running: item.running === true,
@@ -276,7 +312,7 @@ Item {
             key: item.key,
             name: item.name,
             sourceId: item.sourceId || "",
-            direction: item.direction || "download",
+            direction: item.direction || page.direction,
             phase: item.state,
             stateText: item.stateText || "",
             running: item.running === true,
@@ -303,7 +339,7 @@ Item {
             key: "group:done",
             name: qsTr("已完成 %1 项").arg(count),
             sourceId: "",
-            direction: "download",
+            direction: page.direction,
             phase: "group",
             stateText: "",
             running: false,
@@ -331,8 +367,10 @@ Item {
                 || !page.backend.transferDetailActive)
             return
         var children = page.backend.transferDetail || []
-        for (var child = 0; child < children.length; child++)
-            wanted.push(page.normalizeChild(children[child]))
+        for (var child = 0; child < children.length; child++) {
+            if (page.matchesDirection(children[child]))
+                wanted.push(page.normalizeChild(children[child]))
+        }
     }
 
     function wantedRows() {
@@ -348,6 +386,8 @@ Item {
         var completed = []
         for (var i = 0; i < source.length; i++) {
             var item = source[i]
+            if (!page.matchesDirection(item))
+                continue
             if (item.state === "done")
                 completed.push(item)
             else
@@ -498,30 +538,38 @@ Item {
 
     function retryFailedTransfers() {
         if (page.backend)
-            page.backend.retryFailedTransfers()
+            page.backend.retryFailedTransfers(page.direction)
     }
 
-    readonly property string clearConfirmMessage: qsTr(
-        "将清空所有已完成的传输记录。\n"
-        + "进行中、排队、暂停、失败与已中断的记录会保留。确定清空？")
-    readonly property string cancelAllConfirmMessage: qsTr(
-        "将取消所有进行中、排队和已暂停的传输。\n"
-        + "未完成下载的断点会被删除；上传会停止并丢弃断点，之后只能从头重试。"
-        + "已下载完成的文件会保留。"
-        + "确定取消全部？")
+    readonly property string clearConfirmMessage: page.isUpload
+        ? qsTr("将清空所有已完成的上传记录。\n"
+               + "进行中、排队、暂停、失败与已中断的上传记录会保留。确定清空？")
+        : qsTr("将清空所有已完成的下载记录。\n"
+               + "进行中、排队、暂停、失败与已中断的下载记录会保留。确定清空？")
+    readonly property string cancelAllConfirmMessage: page.isUpload
+        ? qsTr("将取消所有上传任务（包括进行中、排队和已暂停）。\n"
+               + "上传会停止并丢弃断点，之后只能从头重试。确定取消全部上传？")
+        : qsTr("将取消所有下载任务（包括进行中、排队和已暂停）。\n"
+               + "未完成下载的断点会被删除。已下载完成的文件会保留。确定取消全部下载？")
     property string pendingRemoveKey: ""
     property string pendingRemoveName: ""
     property bool pendingRemoveIsFolder: false
     property int pendingRemoveChildCount: 0
     readonly property string removeRecordMessage: {
         if (page.pendingRemoveIsFolder && page.pendingRemoveChildCount > 0) {
-            return qsTr("将从传输历史中移除文件夹「%1」及整批 %2 条子记录。\n"
-                        + "本地源文件、已下载文件和断点都会保留。确定移除？")
+            return (page.isUpload
+                    ? qsTr("将从上传历史中移除文件夹「%1」及整批 %2 条子记录。\n"
+                           + "本地源文件与上传断点都会保留。确定移除？")
+                    : qsTr("将从下载历史中移除文件夹「%1」及整批 %2 条子记录。\n"
+                           + "本地源文件、已下载文件和断点都会保留。确定移除？"))
                 .arg(page.pendingRemoveName)
                 .arg(page.pendingRemoveChildCount)
         }
-        return qsTr("将从传输历史中移除「%1」。\n"
-                    + "本地源文件、已下载文件和断点都会保留。确定移除？")
+        return (page.isUpload
+                ? qsTr("将从上传历史中移除「%1」。\n"
+                       + "本地源文件与上传断点都会保留。确定移除？")
+                : qsTr("将从下载历史中移除「%1」。\n"
+                       + "本地源文件、已下载文件和断点都会保留。确定移除？"))
             .arg(page.pendingRemoveName)
     }
 
@@ -611,7 +659,9 @@ Item {
                     objectName: "emptyHint"
                     anchors.centerIn: parent
                     visible: list.count === 0
-                    text: qsTr("暂无传输任务\n可在文件页添加菜单上传，或右键下载")
+                    text: page.isUpload
+                          ? qsTr("暂无上传任务\n可在文件页「添加」菜单上传文件或文件夹")
+                          : qsTr("暂无下载任务\n可在文件页右键下载文件或文件夹")
                     horizontalAlignment: Text.AlignHCenter
                     color: theme.textMuted
                     font.pixelSize: theme.fontBody
@@ -701,7 +751,7 @@ Item {
         id: clearDialog
         objectName: "clearConfirmDialog"
         parent: Overlay.overlay
-        title: qsTr("清空传输记录")
+        title: qsTr("清空%1记录").arg(page.directionLabel)
         modal: true
         anchors.centerIn: Overlay.overlay
         width: 380 + leftPadding + rightPadding
@@ -710,7 +760,7 @@ Item {
             outerMargin: clearDialog.padding
             onOkClicked: {
                 if (page.backend)
-                    page.backend.clearFinishedTransfers()
+                    page.backend.clearFinishedTransfers(page.direction)
                 clearDialog.close()
             }
             onCancelClicked: clearDialog.close()
@@ -728,7 +778,7 @@ Item {
         id: cancelAllDialog
         objectName: "cancelAllConfirmDialog"
         parent: Overlay.overlay
-        title: qsTr("取消全部传输")
+        title: qsTr("取消全部%1").arg(page.directionLabel)
         modal: true
         anchors.centerIn: Overlay.overlay
         width: 420 + leftPadding + rightPadding
@@ -740,7 +790,7 @@ Item {
             okVariant: "danger"
             onOkClicked: {
                 if (page.backend)
-                    page.backend.cancelAllTransfers()
+                    page.backend.cancelAllTransfers(page.direction)
                 cancelAllDialog.close()
             }
             onCancelClicked: cancelAllDialog.close()
@@ -759,7 +809,7 @@ Item {
         id: removeRecordDialog
         objectName: "removeRecordConfirmDialog"
         parent: Overlay.overlay
-        title: qsTr("移除传输记录")
+        title: qsTr("移除%1记录").arg(page.directionLabel)
         modal: true
         anchors.centerIn: Overlay.overlay
         width: 440 + leftPadding + rightPadding

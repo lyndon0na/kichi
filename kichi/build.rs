@@ -130,13 +130,11 @@ const QML_FILES: &[&str] = &[
     "qml/playback/PlaybackSubtitlePanel.qml",
     "qml/playback/PlaybackTrackMenu.qml",
     "qml/playback/PlaybackWindow.qml",
-    // 离线任务与任务中心
+    // 云下载（内部沿用离线任务命名）
     "qml/tasks/MagnetFileRow.qml",
     "qml/tasks/MagnetFileTree.qml",
     "qml/tasks/MagnetFilesDialog.qml",
     "qml/tasks/NewTaskDialog.qml",
-    "qml/tasks/TaskCenterPage.qml",
-    "qml/tasks/TaskCenterTabs.qml",
     "qml/tasks/TaskContextMenu.qml",
     "qml/tasks/TaskFolderPickerDialog.qml",
     "qml/tasks/TaskHeaderControls.qml",

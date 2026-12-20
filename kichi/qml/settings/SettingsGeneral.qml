@@ -35,7 +35,7 @@ ColumnLayout {
 
         KSettingsRow {
             title: qsTr("任务结束通知")
-            description: qsTr("下载、上传或离线任务结束时通知。")
+            description: qsTr("下载、上传或云下载结束时通知。")
 
             Switch {
                 objectName: "settingsNotify"

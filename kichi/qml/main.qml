@@ -154,13 +154,15 @@ ApplicationWindow {
             }
         }
 
-        // 已占用的条目再点一次：切到传输任务页并定位那一行。
+        // 已占用的条目再点一次：按条目方向切到上传 / 下载页并定位那一行。
         // 第一次下载不发这个信号——不打断用户正在浏览的目录。
         // 窗口最小化 / 在托盘时照常切页，但不主动把窗口弹出来（现状）。
         function onLocateTransfer(sourceId) {
             backend.clearStatusMessage()
-            root.currentPage = pageIds.transfers
-            taskCenterPage.focusTransfer(sourceId)
+            const target = root.transferPageForSource(sourceId)
+            root.currentPage = target
+            const view = target === pageIds.upload ? uploadPage : downloadPage
+            view.focusSource(sourceId)
         }
 
         // 离线任务文件夹的路径与内容已在后台准备好，这时才切页。
@@ -221,13 +223,12 @@ ApplicationWindow {
                 backend: backend
                 currentIndex: root.currentPage
                 localTaskCount: backend.downloadActive + backend.uploadActive
-                offlineTaskCount: taskCenterPage.offlineActiveCount
+                uploadTaskCount: backend.uploadActive
+                downloadTaskCount: backend.downloadActive
+                offlineTaskCount: cloudDownloadPage.activeCount
                 settingsActive: settingsDialog.visible
                 onPageRequested: function (index) {
-                    if (index === pageIds.transfers)
-                        root.openTaskCenter()
-                    else
-                        root.navigateTo(index)
+                    root.navigateTo(index)
                 }
                 onSettingsRequested: root.openSettings()
             }
@@ -288,23 +289,22 @@ ApplicationWindow {
                     }
 
                     TransferHeaderControls {
-                        visible: root.currentPage === pageIds.transfers
-                                 && taskCenterPage.currentTab === "transfers"
+                        visible: root.currentPage === pageIds.upload
+                                 || root.currentPage === pageIds.download
                         anchors.left: pageTitleLabel.right
                         anchors.leftMargin: theme.gapSm
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        target: taskCenterPage.transfersView
+                        target: root.currentPage === pageIds.upload ? uploadPage : downloadPage
                     }
 
                     TaskHeaderControls {
-                        visible: root.currentPage === pageIds.transfers
-                                 && taskCenterPage.currentTab === "offline"
+                        visible: root.currentPage === pageIds.cloudDownload
                         anchors.left: pageTitleLabel.right
                         anchors.leftMargin: theme.gapSm
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        target: taskCenterPage.tasksView
+                        target: cloudDownloadPage
                     }
 
                     TrashHeaderControls {
@@ -358,7 +358,7 @@ ApplicationWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         backend: backend
                         target: filesPage
-                        newTaskTarget: taskCenterPage
+                        newTaskTarget: cloudDownloadPage
                     }
                 }
 
@@ -644,7 +644,7 @@ ApplicationWindow {
                         backend: backend
                         windowVisible: root.visible
                         playMenuEnabled: root.currentPage === pageIds.files
-                                         || root.currentPage === pageIds.transfers
+                                         || pageIds.transferPages.indexOf(root.currentPage) >= 0
                         // 筛选变化后复用搜索框的同一条防抖重跑当前关键词
                         onSearchFilterChanged: searchBar.rerunAfterFilterChange()
                     }
@@ -655,21 +655,12 @@ ApplicationWindow {
                         active: root.currentPage === pageIds.shares
                     }
 
-                    TaskCenterPage {
-                        id: taskCenterPage
+                    TransfersPage {
+                        id: uploadPage
                         backend: backend
-                        active: root.currentPage === pageIds.transfers
+                        direction: "upload"
+                        active: root.currentPage === pageIds.upload
                         viewportWidth: root.width
-                        onOpenFolderRequested: function (fileId) {
-                            backend.openTaskFolder(fileId)
-                        }
-                        onRevealLocationRequested: function (fileId) {
-                            backend.revealTaskEntry(fileId)
-                        }
-                        onPlayRequested: function (fileId, position) {
-                            filesPage.preparePlayMenu(position)
-                            backend.requestTaskPlay(fileId)
-                        }
                     }
 
                     TrashPage {
@@ -694,6 +685,30 @@ ApplicationWindow {
                         backend: backend
                         active: root.currentPage === pageIds.starred
                     }
+
+                    TransfersPage {
+                        id: downloadPage
+                        backend: backend
+                        direction: "download"
+                        active: root.currentPage === pageIds.download
+                        viewportWidth: root.width
+                    }
+
+                    TasksPage {
+                        id: cloudDownloadPage
+                        backend: backend
+                        active: root.currentPage === pageIds.cloudDownload
+                        onOpenFolderRequested: function (fileId) {
+                            backend.openTaskFolder(fileId)
+                        }
+                        onRevealLocationRequested: function (fileId) {
+                            backend.revealTaskEntry(fileId)
+                        }
+                        onPlayRequested: function (fileId, position) {
+                            filesPage.preparePlayMenu(position)
+                            backend.requestTaskPlay(fileId)
+                        }
+                    }
                 }
             }
         }
@@ -710,8 +725,8 @@ ApplicationWindow {
         inlineLoading: {
             if (root.currentPage === pageIds.files)
                 return filesPage.showsInlinePlayLoading
-            if (root.currentPage === pageIds.transfers)
-                return taskCenterPage.showsInlinePlayLoading
+            if (root.currentPage === pageIds.cloudDownload)
+                return cloudDownloadPage.showsInlinePlayLoading
             if (root.currentPage === pageIds.recentSaved)
                 return recentSavedPage.showsInlinePlayLoading
             if (root.currentPage === pageIds.playbackHistory)
@@ -926,8 +941,12 @@ ApplicationWindow {
     function pageTitle() {
         if (root.currentPage === pageIds.shares)
             return qsTr("分享")
-        if (root.currentPage === pageIds.transfers)
-            return qsTr("传输任务")
+        if (root.currentPage === pageIds.upload)
+            return qsTr("上传")
+        if (root.currentPage === pageIds.download)
+            return qsTr("下载")
+        if (root.currentPage === pageIds.cloudDownload)
+            return qsTr("云下载")
         if (root.currentPage === pageIds.trash)
             return qsTr("回收站")
         if (root.currentPage === pageIds.recentSaved)
@@ -946,20 +965,27 @@ ApplicationWindow {
         root.currentPage = pageIndex
     }
 
+    /// 传输条目再一次被点击定位时，按记录方向选择上传页或下载页。
+    function transferPageForSource(sourceId) {
+        const source = backend ? backend.transfers || [] : []
+        const target = String(sourceId || "")
+        for (let i = 0; i < source.length; ++i) {
+            const row = source[i]
+            if (!row || row.state === "notice")
+                continue
+            if (String(row.sourceId || "") !== target)
+                continue
+            return row.direction === "upload" ? pageIds.upload : pageIds.download
+        }
+        return pageIds.download
+    }
+
     /// 设置对话框：已打开时保持原样，不重建，保留上次停留的分组。
     function openSettings() {
         if (!root.signedIn)
             return
         if (!settingsDialog.opened)
             settingsDialog.open()
-    }
-
-    /// 侧栏「传输任务」入口：从其他页面进来时按任务状态选标签，
-    /// 已经停在任务页时只保持当前标签。
-    function openTaskCenter() {
-        if (root.currentPage !== pageIds.transfers)
-            taskCenterPage.showTaskEntry()
-        root.navigateTo(pageIds.transfers)
     }
 
     /// 底栏无提醒时显示的上下文。读取的是各页已经维护的加载态与计数，
@@ -986,11 +1012,12 @@ ApplicationWindow {
         }
         if (root.currentPage === pageIds.shares)
             return qsTr("分享")
-        if (root.currentPage === pageIds.transfers) {
-            if (taskCenterPage.currentTab === "offline")
-                return qsTr("离线任务")
-            return qsTr("本机传输")
-        }
+        if (root.currentPage === pageIds.upload)
+            return qsTr("上传")
+        if (root.currentPage === pageIds.download)
+            return qsTr("下载")
+        if (root.currentPage === pageIds.cloudDownload)
+            return qsTr("云下载")
         if (root.currentPage === pageIds.trash)
             return qsTr("回收站")
         if (pageIds.libraryPages.indexOf(root.currentPage) >= 0)
@@ -1027,25 +1054,26 @@ ApplicationWindow {
                 return qsTr("正在读取…")
             return qsTr("共 %1 条").arg(backend.shares.length)
         }
-        if (root.currentPage === pageIds.transfers) {
-            if (taskCenterPage.currentTab === "offline") {
-                if (taskCenterPage.tasksView.tasksLoading)
-                    return qsTr("正在读取…")
-                const count = backend.tasks.length
-                const active = taskCenterPage.tasksView.activeCount
-                if (active > 0) {
-                    return qsTr("共 %1 条，%2 条进行中")
-                            .arg(count)
-                            .arg(active)
-                }
-                return qsTr("共 %1 条").arg(count)
-            }
-            const active = taskCenterPage.transfersView.activeCount
-            const queued = taskCenterPage.transfersView.queuedCount
-            const paused = taskCenterPage.transfersView.pausedCount
+        if (root.currentPage === pageIds.upload || root.currentPage === pageIds.download) {
+            const view = root.currentPage === pageIds.upload ? uploadPage : downloadPage
+            const active = view.activeCount
+            const queued = view.queuedCount
+            const paused = view.pausedCount
             if (active + queued + paused === 0)
-                return qsTr("暂无进行中的任务")
-            return taskCenterPage.transfersView.statusText
+                return qsTr("暂无进行中的%1任务").arg(view.directionLabel)
+            return view.statusText
+        }
+        if (root.currentPage === pageIds.cloudDownload) {
+            if (cloudDownloadPage.tasksLoading)
+                return qsTr("正在读取…")
+            const count = backend.tasks.length
+            const active = cloudDownloadPage.activeCount
+            if (active > 0) {
+                return qsTr("共 %1 条，%2 条进行中")
+                        .arg(count)
+                        .arg(active)
+            }
+            return qsTr("共 %1 条").arg(count)
         }
         if (root.currentPage === pageIds.trash) {
             if (backend.trashLoading

@@ -72,8 +72,12 @@ pub(crate) fn load_history(object: &mut crate::cxxqt_object::KichiRust) {
     object.transfers = list;
     object.transfer_revision = object.transfer_revision.wrapping_add(1);
     object.download_active = active;
-    object.transfer_has_finished = transfers_history::has_finished();
-    object.transfer_has_retryable = transfers_actions::has_retryable_failed();
+    let direction = transfers::TransferDirection::Download;
+    object.download_has_finished = transfers_history::has_finished_for(direction);
+    object.download_has_retryable = transfers_actions::has_retryable_failed(direction);
+    let direction = transfers::TransferDirection::Upload;
+    object.upload_has_finished = transfers_history::has_finished_for(direction);
+    object.upload_has_retryable = transfers_actions::has_retryable_failed(direction);
 }
 
 /// 强制把记录表写盘（退出 / 登出前调用）。
@@ -212,7 +216,7 @@ impl qobject::Kichi {
 
     /// 取消所有未结束的批次（排队中的直接放掉，正在跑的等线程收尾；已下完的文件保留）。
     pub fn cancel_downloads(mut self: Pin<&mut Self>) {
-        let paused = transfers::paused_batches();
+        let paused = transfers::paused_batches(transfers::TransferDirection::Download);
         let queued = queue::cancel_all();
         // 立刻反映到记录表：正在下的那条与排队中的都变「已取消」，
         // 不用等下载线程读到取消标志（网络卡住时可能要等当前读返回）。
@@ -508,11 +512,12 @@ impl qobject::Kichi {
         }
     }
 
-    /// 清空已结束（完成 / 失败 / 已取消）的记录，进行中 / 排队 / 已中断的保留。
+    /// 按方向清空已结束（完成 / 失败 / 已取消）的记录，进行中 / 排队 / 已中断的保留。
     ///
-    /// 清的是**全部历史**里所有已结束的整批（ADR 0014）。
-    pub fn clear_finished_transfers(mut self: Pin<&mut Self>) {
-        transfers::clear_all();
+    /// 上传页只清上传，下载页只清下载；另一方向的历史原样保留。
+    pub fn clear_finished_transfers(mut self: Pin<&mut Self>, direction: QString) {
+        let direction = transfers::TransferDirection::from_name(&direction.to_string());
+        transfers::clear_finished_for(direction);
         self.as_mut().sync_transfers();
     }
 
@@ -678,9 +683,10 @@ impl qobject::Kichi {
         }
     }
 
-    /// 重试全部失败记录。先一次性登记完，再推进调度器，避免每一条都重建列表。
-    pub fn retry_failed_transfers(mut self: Pin<&mut Self>) {
-        let keys = transfers_actions::retryable_failed_keys();
+    /// 按方向重试全部失败记录。先一次性登记完，再推进调度器，避免每一条都重建列表。
+    pub fn retry_failed_transfers(mut self: Pin<&mut Self>, direction: QString) {
+        let direction = transfers::TransferDirection::from_name(&direction.to_string());
+        let keys = transfers_actions::retryable_failed_keys(direction);
         if keys.is_empty() {
             self.as_mut().set_message("没有可重试的失败项");
             return;
@@ -861,8 +867,14 @@ impl qobject::Kichi {
         // 取消即删记录：断点已经清掉，记录不再给用户留着（同步前先剪掉）。
         transfers::prune_cancelled();
         let (list, active) = transfers_history::snapshot();
-        let has_finished = transfers_history::has_finished();
-        let has_retryable = transfers_actions::has_retryable_failed();
+        let download_has_finished =
+            transfers_history::has_finished_for(transfers::TransferDirection::Download);
+        let upload_has_finished =
+            transfers_history::has_finished_for(transfers::TransferDirection::Upload);
+        let download_has_retryable =
+            transfers_actions::has_retryable_failed(transfers::TransferDirection::Download);
+        let upload_has_retryable =
+            transfers_actions::has_retryable_failed(transfers::TransferDirection::Upload);
         let live = transfers::live_snapshot();
         let (detail, detail_active) = transfers_detail::detail_snapshot();
         let (running, queued) = queue::counts();
@@ -876,8 +888,10 @@ impl qobject::Kichi {
             rust.transfer_detail = detail;
             rust.transfer_detail_active = detail_active;
             rust.download_active = active;
-            rust.transfer_has_finished = has_finished;
-            rust.transfer_has_retryable = has_retryable;
+            rust.download_has_finished = download_has_finished;
+            rust.upload_has_finished = upload_has_finished;
+            rust.download_has_retryable = download_has_retryable;
+            rust.upload_has_retryable = upload_has_retryable;
             rust.download_running = running;
             rust.download_queued = queued;
             rust.upload_queued = upload_queued;

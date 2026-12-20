@@ -5,7 +5,7 @@ import "../components"
 import "../core"
 
 // 文件页标题行右侧的目录操作。添加菜单收纳目录内的创建动作，
-// 任务页的离线标签仍负责任务查看与管理。刷新固定在最后。
+// 云下载页仍负责任务查看与管理。刷新固定在最后。
 RowLayout {
     id: root
 
@@ -89,7 +89,7 @@ RowLayout {
 
             MenuItem {
                 objectName: "filesAddNewTaskItem"
-                text: qsTr("新建离线任务…")
+                text: qsTr("新建云下载…")
                 enabled: root.canCreateTask
                 onTriggered: {
                     if (root.newTaskTarget)

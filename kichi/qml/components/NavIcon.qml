@@ -11,7 +11,7 @@ import QtQuick.Shapes
 Item {
     id: icon
 
-    /// folder / clock / history / star / share / transfer / upload / download / trash / settings / logout
+    /// folder / clock / history / star / share / transfer / upload / download / cloud-download / trash / settings / logout
     /// 设置对话框大纲：play / bell / user / info；内嵌播放浮层：play / pause / volume*
     /// 以及文件类型：file / video / music / photo / pdf / document /
     /// spreadsheet / presentation / archive / code / subtitle / application / torrent
@@ -32,6 +32,9 @@ Item {
                   + " M12 13v8 M9 18l3 3l3 -3",
         upload: "M19 18a3.5 3.5 0 0 0 0 -7h-1a5 5 0 0 0 -9.3 -2a4.6 4.6 0 0 0 -2.7 8.4"
                 + " M12 21v-8 M9 16l3 -3l3 3",
+        // 云下载：云朵 + 向下箭头 + 底线，和本机下载区分
+        "cloud-download": "M19 17a3.5 3.5 0 0 0 0 -7h-1a5 5 0 0 0 -9.3 -2a4.6 4.6 0 0 0 -2.7 8.4"
+                          + " M12 11v6 M9 14l3 3l3 -3 M7 20h10",
         // Tabler「arrows-exchange」：左右双箭头，和云朵下载区分开
         transfer: "M7 10h14l-4 -4 M17 14h-14l4 4",
         share: "M6 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"

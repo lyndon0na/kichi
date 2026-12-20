@@ -185,6 +185,39 @@ fn clear_finished_only_drops_finished_batches() {
 }
 
 #[test]
+fn clear_finished_is_scoped_to_the_selected_direction() {
+    let mut records = Vec::new();
+    add_batch(&mut records, 1, &["download-done.mkv"]);
+    records[0].state = TransferState::Done;
+    let mut upload = row_from(
+        2,
+        0,
+        "upload:/home/me/upload-done.mkv",
+        &upload_job("upload-done.mkv", 2048),
+        1_790_000_000,
+        1,
+    );
+    upload.state = TransferState::Done;
+    records.push(upload);
+    add_batch(&mut records, 3, &["download-active.mkv"]);
+    records[2].state = TransferState::Running;
+
+    clear_finished_for_in(&mut records, TransferDirection::Upload);
+    assert_eq!(records.len(), 2, "清上传只删掉完成的上传批次");
+    assert!(records
+        .iter()
+        .all(|record| record.job.direction == TransferDirection::Download));
+    assert!(records.iter().any(|record| record.batch == 1));
+    assert!(records.iter().any(|record| record.batch == 3));
+
+    add_batch(&mut records, 4, &["download-done-2.mkv"]);
+    records.last_mut().expect("新批次").state = TransferState::Done;
+    clear_finished_for_in(&mut records, TransferDirection::Download);
+    assert_eq!(records.len(), 1, "清下载只删掉已完成的下载批次");
+    assert_eq!(records[0].batch, 3, "下载进行中批次保留");
+}
+
+#[test]
 fn clear_finished_keeps_failed_batches_for_retry() {
     let mut records = Vec::new();
     add_batch(&mut records, 1, &["done"]);

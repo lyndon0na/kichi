@@ -229,7 +229,7 @@ fn failed_keys_retry_children_but_not_a_partially_failed_folder_as_a_whole() {
     records.push(interrupted);
 
     assert_eq!(
-        retryable_failed_keys_in(&records),
+        retryable_failed_keys_in(&records, TransferDirection::Download),
         vec!["7:1".to_owned(), "8:0".to_owned()],
         "失败父行不整批重来；只重试失败子文件和独立失败文件"
     );
@@ -241,7 +241,7 @@ fn failed_keys_include_a_folder_that_failed_before_reading_children() {
     records[0].state = TransferState::Failed;
 
     assert_eq!(
-        retryable_failed_keys_in(&records),
+        retryable_failed_keys_in(&records, TransferDirection::Download),
         vec!["7:folder".to_owned()],
         "没有子行时文件夹自身重新读目录"
     );
@@ -259,7 +259,7 @@ fn failed_keys_use_a_upload_folder_parent_when_a_directory_failed() {
     );
 
     assert_eq!(
-        retryable_failed_keys_in(&records),
+        retryable_failed_keys_in(&records, TransferDirection::Upload),
         vec!["7:folder".to_owned()],
         "目录失败由父行一次重试，避免重复登记同一批子文件"
     );
@@ -300,6 +300,49 @@ fn upload_folder_batch_retry_keeps_dirs_and_selects_unfinished_children() {
     with_trees(|trees| {
         trees.remove(&batch);
     });
+}
+
+#[test]
+fn failed_keys_are_scoped_to_the_requested_direction() {
+    let mut download = record(
+        "download-failed",
+        EntryKind::File,
+        &[],
+        TransferState::Failed,
+    );
+    download.batch = 21;
+    download.index = 0;
+    let mut upload = upload_record(TransferState::Failed);
+    upload.batch = 22;
+    upload.index = 0;
+    let records = vec![download, upload];
+
+    assert_eq!(
+        retryable_failed_keys_in(&records, TransferDirection::Download),
+        vec!["21:0".to_owned()],
+        "下载页只重试失败的下载"
+    );
+    assert_eq!(
+        retryable_failed_keys_in(&records, TransferDirection::Upload),
+        vec!["22:0".to_owned()],
+        "上传页只重试失败的上传"
+    );
+    assert!(has_retryable_failed_in(
+        &records,
+        TransferDirection::Download
+    ));
+    assert!(has_retryable_failed_in(&records, TransferDirection::Upload));
+
+    let mut only_upload = vec![upload_record(TransferState::Failed)];
+    only_upload[0].batch = 23;
+    assert!(
+        !has_retryable_failed_in(&only_upload, TransferDirection::Download),
+        "只有上传失败时下载页不显示批量重试"
+    );
+    assert!(has_retryable_failed_in(
+        &only_upload,
+        TransferDirection::Upload
+    ));
 }
 
 #[test]

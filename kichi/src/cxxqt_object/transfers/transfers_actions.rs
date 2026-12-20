@@ -429,24 +429,27 @@ pub(crate) fn retry_target(key: &str) -> Option<TransferJob> {
     with_records(|records| retry_target_in(records, key))
 }
 
-/// 是否存在可由页头「重试失败项」一次处理的失败记录。
-pub(crate) fn has_retryable_failed() -> bool {
-    with_records(|records| {
-        records
-            .iter()
-            .any(|record| is_retryable_failed_record(records, record))
+/// 是否存在可由指定方向页头「重试失败项」一次处理的失败记录。
+pub(crate) fn has_retryable_failed(direction: TransferDirection) -> bool {
+    with_records(|records| has_retryable_failed_in(records, direction))
+}
+
+fn has_retryable_failed_in(records: &[Transfer], direction: TransferDirection) -> bool {
+    records.iter().any(|record| {
+        record.job.direction == direction && is_retryable_failed_record(records, record)
     })
 }
 
-/// 全部失败记录的重试 key；文件夹总账行只在还没有子行时参与，
+/// 指定方向的失败记录重试 key；文件夹总账行只在还没有子行时参与，
 /// 部分失败 / 全部失败的文件夹交给各个失败子文件逐条重试。
-pub(crate) fn retryable_failed_keys() -> Vec<String> {
-    with_records(|records| retryable_failed_keys_in(records))
+pub(crate) fn retryable_failed_keys(direction: TransferDirection) -> Vec<String> {
+    with_records(|records| retryable_failed_keys_in(records, direction))
 }
 
-fn retryable_failed_keys_in(records: &[Transfer]) -> Vec<String> {
+fn retryable_failed_keys_in(records: &[Transfer], direction: TransferDirection) -> Vec<String> {
     records
         .iter()
+        .filter(|record| record.job.direction == direction)
         .filter(|record| is_retryable_failed_record(records, record))
         .filter(|record| {
             // 目录创建失败的父行会一次重试整条目录链和失败子文件；

@@ -23,8 +23,10 @@ TestCase {
         property var transferLive: []
         property var transferDetail: []
         property bool transferDetailActive: false
-        property bool transferHasFinished: false
-        property bool transferHasRetryable: false
+        property bool downloadHasFinished: false
+        property bool uploadHasFinished: false
+        property bool downloadHasRetryable: false
+        property bool uploadHasRetryable: false
 
         property var detailSets: ({})
         property int openCount: 0
@@ -39,12 +41,15 @@ TestCase {
         property int retryCount: 0
         property string retriedKey: ""
         property int retryFailedCount: 0
+        property string retryFailedDirection: ""
         property int removeCount: 0
         property string removedKey: ""
         property int revealCount: 0
         property string revealedKey: ""
         property int clearCount: 0
+        property string clearDirection: ""
         property int cancelAllCount: 0
+        property string cancelAllDirection: ""
 
         signal changed()
 
@@ -58,8 +63,10 @@ TestCase {
             transferLive = []
             transferDetail = []
             transferDetailActive = false
-            transferHasFinished = false
-            transferHasRetryable = false
+            downloadHasFinished = false
+            uploadHasFinished = false
+            downloadHasRetryable = false
+            uploadHasRetryable = false
             detailSets = ({})
             openCount = 0
             closeCount = 0
@@ -73,23 +80,38 @@ TestCase {
             retryCount = 0
             retriedKey = ""
             retryFailedCount = 0
+            retryFailedDirection = ""
             removeCount = 0
             removedKey = ""
             revealCount = 0
             revealedKey = ""
             clearCount = 0
+            clearDirection = ""
             cancelAllCount = 0
+            cancelAllDirection = ""
+        }
+
+        function itemDirection(item) {
+            return item.direction === "upload" ? "upload" : "download"
         }
 
         function publish(items, active, queued) {
             transfers = items
             downloadActive = active === undefined ? 0 : active
             downloadQueued = queued === undefined ? 0 : queued
-            transferHasFinished = items.some(function(item) {
-                return item.state === "done"
+            downloadHasFinished = items.some(function(item) {
+                return itemDirection(item) === "download" && item.state === "done"
             })
-            transferHasRetryable = items.some(function(item) {
-                return item.state === "failed"
+            uploadHasFinished = items.some(function(item) {
+                return itemDirection(item) === "upload" && item.state === "done"
+            })
+            downloadHasRetryable = items.some(function(item) {
+                return itemDirection(item) === "download" && item.state === "failed"
+                        && (item.folder !== true || item.childCount === 0
+                            || (item.failedDirs || 0) > 0)
+            })
+            uploadHasRetryable = items.some(function(item) {
+                return itemDirection(item) === "upload" && item.state === "failed"
                         && (item.folder !== true || item.childCount === 0
                             || (item.failedDirs || 0) > 0)
             })
@@ -157,8 +179,9 @@ TestCase {
             retriedKey = key
         }
 
-        function retryFailedTransfers() {
+        function retryFailedTransfers(direction) {
             retryFailedCount += 1
+            retryFailedDirection = String(direction || "")
         }
 
         function removeTransfer(key) {
@@ -172,12 +195,14 @@ TestCase {
             revealedKey = key
         }
 
-        function clearFinishedTransfers() {
+        function clearFinishedTransfers(direction) {
             clearCount += 1
+            clearDirection = String(direction || "")
         }
 
-        function cancelAllTransfers() {
+        function cancelAllTransfers(direction) {
             cancelAllCount += 1
+            cancelAllDirection = String(direction || "")
         }
 
     }
@@ -195,12 +220,14 @@ TestCase {
     property var page: null
     property var header: null
     property var list: null
+    property var extraPage: null
 
     function makeRow(key, name, state, extra) {
         var row = {
             key: key,
             name: name,
             sourceId: "source-" + key,
+            direction: "download",
             state: state,
             stateText: stateText(state),
             running: state === "running",
@@ -283,10 +310,13 @@ TestCase {
     function cleanup() {
         if (list)
             list.cancelFlick()
+        if (extraPage)
+            extraPage.destroy()
         if (header)
             header.destroy()
         if (page)
             page.destroy()
+        extraPage = null
         header = null
         page = null
         list = null
@@ -774,6 +804,7 @@ TestCase {
     }
 
     function test_upload_rows_can_pause_waiting_or_running() {
+        page.direction = "upload"
         backend.publish([
             makeRow("84:0", "上传中.mkv", "running", {
                 direction: "upload",
@@ -1024,7 +1055,7 @@ TestCase {
         wait(20)
         compare(backend.resumedKey, "42:folder")
         compare(backend.resumeCount, 1)
-        compare(page.statusText, "1 项传输中 · 1 项已暂停")
+        compare(page.statusText, "1 项下载中 · 1 项已暂停")
     }
 
     function test_paused_child_has_no_individual_actions() {
@@ -1193,12 +1224,15 @@ TestCase {
         var dialog = findChild(page, "clearConfirmDialog")
         verify(dialog !== null && dialog.opened)
         compare(backend.clearCount, 0, "确认前不能清空")
+        verify(findChild(dialog, "clearConfirmText").text.indexOf("下载") >= 0,
+               "下载页确认框应说明清空下载记录")
 
         var footer = findChild(dialog, "clearConfirmBox")
         verify(footer !== null)
         mouseClick(findChild(footer, "dialogFooterOk"))
         wait(40)
         compare(backend.clearCount, 1)
+        compare(backend.clearDirection, "download")
     }
 
     function test_cancel_all_uses_danger_style_and_confirmation() {
@@ -1223,8 +1257,10 @@ TestCase {
         compare(backend.cancelAllCount, 0, "确认前不能取消传输")
         compare(findChild(dialog, "cancelAllConfirmText").text.indexOf("断点") >= 0,
                 true, "确认框要说明断点会被删除")
+        compare(findChild(dialog, "cancelAllConfirmText").text.indexOf("下载") >= 0,
+                true, "下载页确认框要说明只取消下载")
         compare(findChild(dialog, "cancelAllConfirmText").text.indexOf("上传") >= 0,
-                true, "确认框要说明上传也会停止")
+                false, "下载页确认框不应提到上传")
 
         var confirm = findChild(dialog, "cancelAllConfirmButton")
         verify(confirm !== null)
@@ -1232,9 +1268,11 @@ TestCase {
         mouseClick(confirm)
         wait(40)
         compare(backend.cancelAllCount, 1)
+        compare(backend.cancelAllDirection, "download")
     }
 
     function test_upload_only_activates_cancel_all_and_status() {
+        page.direction = "upload"
         backend.publish([
             makeRow("2:0", "上传中.mkv", "running", {
                 direction: "upload",
@@ -1246,7 +1284,7 @@ TestCase {
         waitRows(1)
 
         compare(page.activeCount, 1)
-        compare(page.statusText, "1 项传输中")
+        compare(page.statusText, "1 项上传中")
         verify(findChild(header, "cancelAllTransfersButton").enabled,
                "只有上传进行中也必须能取消全部")
     }
@@ -1269,6 +1307,225 @@ TestCase {
         mouseClick(button)
         wait(20)
         compare(backend.retryFailedCount, 1)
+        compare(backend.retryFailedDirection, "download")
+    }
+
+    function test_direction_filters_rows_and_empty_state_labels() {
+        backend.publish([
+            makeRow("d:0", "下载.mkv", "running", { direction: "download" }),
+            makeRow("u:0", "上传.mkv", "running", { direction: "upload" })
+        ], 1, 0)
+        waitRows(1)
+        compare(page.directionLabel, "下载")
+        verify(row("d:0") !== null)
+        compare(row("u:0"), null, "下载页不能显示上传记录")
+
+        page.direction = "upload"
+        waitRows(1)
+        compare(page.directionLabel, "上传")
+        verify(row("u:0") !== null)
+        compare(row("d:0"), null, "上传页不能显示下载记录")
+
+        backend.publish([], 0, 0)
+        waitRows(0)
+        verify(findChild(page, "emptyHint").text.indexOf("上传") >= 0,
+               "上传空状态要写上传")
+
+        page.direction = "download"
+        waitRows(0)
+        verify(findChild(page, "emptyHint").text.indexOf("下载") >= 0,
+               "下载空状态要写下载")
+    }
+
+    function test_direction_counts_and_flags_are_independent() {
+        backend.publish([
+            makeRow("d-fail", "下载失败.mkv", "failed", {
+                direction: "download",
+                detail: "断网"
+            }),
+            makeRow("u-done", "上传完成.mkv", "done", {
+                direction: "upload",
+                progress: 100
+            })
+        ], 0, 0)
+        backend.downloadActive = 2
+        backend.downloadQueued = 1
+        backend.uploadActive = 5
+        backend.uploadQueued = 3
+        backend.changed()
+        waitRows(1)
+
+        compare(page.activeCount, 2)
+        compare(page.queuedCount, 1)
+        compare(page.hasRetryable, true)
+        compare(page.hasFinished, false)
+
+        page.direction = "upload"
+        waitRows(1)
+        compare(page.activeCount, 5)
+        compare(page.queuedCount, 3)
+        compare(page.hasRetryable, false)
+        compare(page.hasFinished, true)
+    }
+
+    function test_upload_batch_actions_and_confirmation_are_direction_scoped() {
+        page.direction = "upload"
+        backend.publish([
+            makeRow("u-done", "上传完成.mkv", "done", {
+                direction: "upload",
+                progress: 100
+            }),
+            makeRow("u-fail", "上传失败.mkv", "failed", {
+                direction: "upload",
+                detail: "断网"
+            }),
+            makeRow("u-run", "上传中.mkv", "running", {
+                direction: "upload",
+                progress: 10,
+                progressText: "10%"
+            })
+        ], 0, 0)
+        backend.uploadActive = 1
+        backend.changed()
+        waitRows(3)
+
+        const retry = findChild(header, "retryFailedButton")
+        verify(retry !== null && retry.visible)
+        mouseClick(retry)
+        wait(20)
+        compare(backend.retryFailedCount, 1)
+        compare(backend.retryFailedDirection, "upload")
+
+        const clear = findChild(header, "clearFinishedButton")
+        verify(clear !== null && clear.visible)
+        mouseClick(clear)
+        wait(40)
+        let dialog = findChild(page, "clearConfirmDialog")
+        verify(dialog !== null && dialog.opened)
+        verify(findChild(dialog, "clearConfirmText").text.indexOf("上传") >= 0,
+               "上传页确认框应说明清空上传记录")
+        let footer = findChild(dialog, "clearConfirmBox")
+        verify(footer !== null)
+        mouseClick(findChild(footer, "dialogFooterOk"))
+        wait(40)
+        compare(backend.clearCount, 1)
+        compare(backend.clearDirection, "upload")
+
+        const cancel = findChild(header, "cancelAllTransfersButton")
+        verify(cancel !== null && cancel.enabled)
+        mouseClick(cancel)
+        wait(40)
+        dialog = findChild(page, "cancelAllConfirmDialog")
+        verify(dialog !== null && dialog.opened)
+        const message = findChild(dialog, "cancelAllConfirmText").text
+        verify(message.indexOf("将取消所有上传任务") >= 0, message)
+        verify(message.indexOf("下载") < 0, "上传页确认框不应提到下载")
+        mouseClick(findChild(dialog, "cancelAllConfirmButton"))
+        wait(40)
+        compare(backend.cancelAllCount, 1)
+        compare(backend.cancelAllDirection, "upload")
+    }
+
+    function test_separate_pages_preserve_scroll_expansion_and_completed_fold() {
+        const downloadItems = []
+        const uploadItems = []
+        downloadItems.push(makeRow("d-folder", "下载目录", "running", {
+            folder: true,
+            childCount: 1
+        }))
+        uploadItems.push(makeRow("u-folder", "上传目录", "running", {
+            direction: "upload",
+            folder: true,
+            childCount: 1
+        }))
+        for (let i = 0; i < 28; ++i) {
+            downloadItems.push(makeRow("d-run-" + i, "下载 " + i + ".mkv", "running"))
+            uploadItems.push(makeRow("u-run-" + i, "上传 " + i + ".mkv", "running", {
+                direction: "upload"
+            }))
+        }
+        downloadItems.push(makeRow("d-done-1", "下载完成一.mkv", "done", { progress: 100 }))
+        downloadItems.push(makeRow("d-done-2", "下载完成二.mkv", "done", { progress: 100 }))
+        uploadItems.push(makeRow("u-done-1", "上传完成一.mkv", "done", {
+            direction: "upload",
+            progress: 100
+        }))
+        uploadItems.push(makeRow("u-done-2", "上传完成二.mkv", "done", {
+            direction: "upload",
+            progress: 100
+        }))
+        backend.setDetails("d-folder", [
+            makeRow("d-folder:0", "下载子文件.mkv", "running")
+        ])
+        backend.setDetails("u-folder", [
+            makeRow("u-folder:0", "上传子文件.mkv", "running", { direction: "upload" })
+        ])
+
+        extraPage = pageComponent.createObject(parent, {
+            width: 1200,
+            height: 640,
+            visible: true,
+            active: false,
+            viewportWidth: 1280,
+            backend: backend,
+            direction: "upload"
+        })
+        verify(extraPage !== null, "上传页创建失败")
+        const uploadList = findChild(extraPage, "transferList")
+        verify(uploadList !== null)
+
+        backend.publish(downloadItems.concat(uploadItems), 1, 0)
+        page.completedExpanded = true
+        page.syncRows()
+        waitRows(32)
+        page.toggleFolder("d-folder")
+        waitRows(33)
+        compare(page.expandedKey, "d-folder")
+        list.contentY = 240
+        tryVerify(function () { return list.contentY === 240 })
+
+        page.active = false
+        tryCompare(list, "count", 0)
+        extraPage.active = true
+        tryVerify(function () { return uploadList.count === 31 })
+        compare(extraPage.completedExpanded, false)
+        extraPage.toggleFolder("u-folder")
+        tryVerify(function () { return uploadList.count === 32 })
+        compare(extraPage.expandedKey, "u-folder")
+        uploadList.contentY = 200
+        tryVerify(function () { return uploadList.contentY === 200 })
+
+        extraPage.active = false
+        tryCompare(uploadList, "count", 0)
+        page.active = true
+        tryVerify(function () { return list.count === 33 })
+        compare(page.expandedKey, "d-folder", "下载页应保留自己的展开状态")
+        compare(page.completedExpanded, true, "下载页应保留已完成折叠状态")
+        tryVerify(function () { return list.contentY > 0 },
+                  2000, "回到下载页后应恢复原滚动位置")
+        let hasDownloadChild = false
+        const downloadRows = page.wantedRows()
+        for (let i = 0; i < downloadRows.length; ++i) {
+            if (downloadRows[i].key === "d-folder:0")
+                hasDownloadChild = true
+        }
+        verify(hasDownloadChild, "回到下载页应恢复已展开文件夹的子行")
+
+        page.active = false
+        tryCompare(list, "count", 0)
+        extraPage.active = true
+        tryVerify(function () { return uploadList.count === 32 })
+        compare(extraPage.expandedKey, "u-folder", "上传页应保留自己的展开状态")
+        compare(extraPage.completedExpanded, false, "上传页应保留自己的已完成折叠状态")
+        tryVerify(function () { return uploadList.contentY > 0 },
+                  2000, "回到上传页后应恢复原滚动位置")
+        let hasUploadChild = false
+        const uploadRows = extraPage.wantedRows()
+        for (let i = 0; i < uploadRows.length; ++i) {
+            if (uploadRows[i].key === "u-folder:0")
+                hasUploadChild = true
+        }
+        verify(hasUploadChild, "回到上传页应恢复已展开文件夹的子行")
     }
 
     function test_inactive_page_releases_rows_and_restores_scroll() {

@@ -1584,7 +1584,7 @@ TestCase {
         compare(upload.text, qsTr("上传文件…"))
         compare(folderUpload.text, qsTr("上传文件夹…"))
         compare(newFolder.text, qsTr("新建文件夹…"))
-        compare(newTask.text, qsTr("新建离线任务…"))
+        compare(newTask.text, qsTr("新建云下载…"))
         verify(upload.y < folderUpload.y, "上传文件在上传文件夹之前")
         verify(folderUpload.y < newFolder.y, "上传文件夹在新建文件夹之前")
 

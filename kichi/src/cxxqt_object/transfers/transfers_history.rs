@@ -623,12 +623,16 @@ pub(crate) fn snapshot() -> (crate::cxxqt_object::QVariantList, i32) {
     with_records(|records| crate::cxxqt_object::transfers_view::build_snapshot(records))
 }
 
-/// 全部历史里有没有整批都已完成（`Done`）的批次（「清空已完成」据此显隐）。
+/// 指定方向的历史里有没有整批都已完成（`Done`）的批次（清空按钮据此显隐）。
 ///
 /// 失败 / 已中断的批次要留给用户重试，不算「已完成」。
-pub(crate) fn has_finished() -> bool {
+pub(crate) fn has_finished_for(direction: TransferDirection) -> bool {
     with_records(|records| {
-        let mut batches: Vec<u64> = records.iter().map(|record| record.batch).collect();
+        let mut batches: Vec<u64> = records
+            .iter()
+            .filter(|record| record.job.direction == direction)
+            .map(|record| record.batch)
+            .collect();
         batches.sort_unstable();
         batches.dedup();
         batches.iter().any(|batch| {

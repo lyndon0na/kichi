@@ -1415,6 +1415,7 @@ TestCase {
         verify(text.text.indexOf("3 条") >= 0, text.text)
         verify(text.text.indexOf("已完成、失败和产物已删除") >= 0, text.text)
         verify(text.text.indexOf("云端文件不会删除") >= 0, text.text)
+        verify(text.text.indexOf("云下载") >= 0, text.text)
 
         var footer = findChild(dialog, "clearFinishedTasksFooter")
         verify(footer !== null)
@@ -1422,6 +1423,24 @@ TestCase {
         wait(40)
         compare(backend.clearFinishedCalls, 1, "一次确认只发一次批量清理")
         compare(dialog.opened, false)
+    }
+
+    function test_cloud_download_wording_in_empty_and_loading_states() {
+        push([])
+        wait(20)
+        var empty = findChild(page, "tasksEmptyState")
+        verify(empty !== null)
+        verify(empty.text.indexOf("暂无云下载任务") >= 0, empty.text)
+
+        backend.tasksLoading = true
+        backend.changed()
+        wait(20)
+        var loading = findChild(page, "tasksLoadingLabel")
+        verify(loading !== null)
+        verify(loading.text.indexOf("正在加载云下载任务") >= 0, loading.text)
+        backend.tasksLoading = false
+        backend.changed()
+        wait(20)
     }
 
     function test_empty_loading_uses_skeleton_instead_of_message() {

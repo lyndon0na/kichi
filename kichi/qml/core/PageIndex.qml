@@ -4,13 +4,16 @@ import QtQuick
 QtObject {
     readonly property int files: 0
     readonly property int shares: 1
-    // 传输任务页同时也是任务中心：离线任务作为页内标签，不再单独占页面索引。
-    readonly property int transfers: 2
+    // 传输分组：上传 / 下载各自占一页，云下载沿用原离线任务页与 TasksPage。
+    readonly property int upload: 2
     readonly property int trash: 3
     // 设置是独立窗口，不占页面索引与页面栈
     readonly property int recentSaved: 4
     readonly property int playbackHistory: 5
     readonly property int starred: 6
+    readonly property int download: 7
+    readonly property int cloudDownload: 8
 
     readonly property var libraryPages: [recentSaved, playbackHistory, starred]
+    readonly property var transferPages: [upload, download, cloudDownload]
 }

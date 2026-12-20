@@ -314,16 +314,26 @@ impl qobject::Kichi {
         }
     }
 
-    /// 页头「取消全部」：下载与上传都取消，扫描中的文件夹也停下。
-    pub fn cancel_all_transfers(mut self: Pin<&mut Self>) {
+    /// 页头「取消全部」：只取消指定方向，另一方向原样保留。
+    pub fn cancel_all_transfers(mut self: Pin<&mut Self>, direction: QString) {
+        match TransferDirection::from_name(&direction.to_string()) {
+            TransferDirection::Upload => self.as_mut().cancel_uploads(),
+            TransferDirection::Download => {
+                self.as_mut().cancel_downloads();
+                self.as_mut().set_message("正在取消全部下载任务……");
+            }
+        }
+    }
+
+    /// 只取消上传：扫描中的文件夹、排队 / 进行中 / 暂停的上传都停下并丢弃断点。
+    fn cancel_uploads(mut self: Pin<&mut Self>) {
         let session = self.backend.session.clone();
-        self.as_mut().cancel_downloads();
         upload_scan::cancel_all();
         let _ = upload_queue::cancel_all();
         let targets = transfers::cancellable_upload_resume_targets();
         crate::session::upload::discard_upload_resumes(&session, targets);
         transfers::cancel_active_for(TransferDirection::Upload, "");
-        self.as_mut().set_message("正在取消全部传输……");
+        self.as_mut().set_message("正在取消全部上传任务……");
         self.as_mut().sync_transfers();
     }
 

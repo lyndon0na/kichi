@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "../components"
 import "../core"
 
-// 离线任务页标题行右侧的操作。
+// 云下载页标题行右侧的操作。
 RowLayout {
     id: root
 
