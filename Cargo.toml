@@ -3,7 +3,7 @@ resolver = "2"
 members = ["kichi-core", "kichi"]
 
 [workspace.package]
-# 未发布版本；Cargo 要求该字段存在，占位用 0.0.0，不在界面或包名中展示
-version = "0.0.0"
+# 与发布标签保持一致；发布新版本时同步递增
+version = "0.2.3"
 edition = "2021"
 license = "GPL-3.0-or-later"

@@ -1548,7 +1548,7 @@ dependencies = [
 
 [[package]]
 name = "kichi"
-version = "0.0.0"
+version = "0.2.3"
 dependencies = [
  "ashpd",
  "base64 0.22.1",
@@ -1575,7 +1575,7 @@ dependencies = [
 
 [[package]]
 name = "kichi-core"
-version = "0.0.0"
+version = "0.2.3"
 dependencies = [
  "base64 0.23.1",
  "chrono",
