@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::Utc;
-use kichi_core::search::{matches, FileHit};
+use kichi_core::search::FileHit;
 use kichi_core::{FileEntry, MatchTier, SearchFilter, SearchMatcher};
 
 use super::download::Cancel;
@@ -343,9 +343,12 @@ pub fn filter_entries(
     filter: &SearchFilter,
     now: i64,
 ) -> Vec<FileEntry> {
+    let Some(matcher) = SearchMatcher::new(query) else {
+        return Vec::new();
+    };
     entries
         .iter()
-        .filter(|entry| matches(&entry.name, query) && filter.matches(entry, now))
+        .filter(|entry| matcher.matches(&entry.name) && filter.matches(entry, now))
         .cloned()
         .collect()
 }
@@ -528,5 +531,23 @@ mod tests {
         assert_eq!(hits[0].order, 10, "命中顺序要接在全盘扫描位置上");
         assert_eq!(hits[1].order, 12);
         assert_eq!(hits[1].entry.kind, EntryKind::Folder);
+    }
+
+    #[test]
+    fn filter_entries_reuses_matcher_and_keeps_matching_semantics() {
+        let entries = vec![
+            entry("Alpha.mkv", EntryKind::File),
+            entry("Beta.mkv", EntryKind::File),
+            entry("alpha folder", EntryKind::Folder),
+        ];
+
+        assert!(filter_entries(&entries, "  ", &SearchFilter::default(), 0).is_empty());
+        assert!(filter_entries(&entries, "missing", &SearchFilter::default(), 0).is_empty());
+
+        let hits = filter_entries(&entries, "  ALPHA  ", &SearchFilter::default(), 0);
+        assert_eq!(
+            hits.iter().map(|entry| entry.name.as_str()).collect::<Vec<_>>(),
+            vec!["Alpha.mkv", "alpha folder"]
+        );
     }
 }
