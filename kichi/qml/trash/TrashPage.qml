@@ -16,10 +16,10 @@ Item {
         objectName: "trashSelection"
     }
     FileListDensity {
-        id: density
+        id: listDensity
         objectName: "fileListDensity"
     }
-    UiMetrics { id: metrics }
+    UiMetrics { id: uiMetrics }
     KTheme { id: theme }
 
     KScrollMemory {
@@ -179,14 +179,14 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: metrics.pageMargin
+        anchors.topMargin: uiMetrics.pageMargin
         spacing: 8
 
         Label {
             objectName: "trashError"
             Layout.fillWidth: true
-            Layout.leftMargin: metrics.pageMargin
-            Layout.rightMargin: metrics.pageMargin
+            Layout.leftMargin: uiMetrics.pageMargin
+            Layout.rightMargin: uiMetrics.pageMargin
             visible: text.length > 0
             text: page.backend ? page.backend.trashError : ""
             color: theme.danger
@@ -205,13 +205,13 @@ Item {
 
                 TrashTableHeader {
                     Layout.fillWidth: true
-                    thumbnailSlotWidth: density.thumbnailSlotWidth
-                    deletedColumnWidth: density.modifiedColumnWidth
-                    sizeColumnWidth: density.sizeColumnWidth
-                    contentPadding: density.rowPadding
-                    columnSpacing: density.columnSpacing
-                    headerRowHeight: density.headerRowHeight
-                    headerPixelSize: density.metaPixelSize
+                    thumbnailSlotWidth: listDensity.thumbnailSlotWidth
+                    deletedColumnWidth: listDensity.modifiedColumnWidth
+                    sizeColumnWidth: listDensity.sizeColumnWidth
+                    contentPadding: listDensity.rowPadding
+                    columnSpacing: listDensity.columnSpacing
+                    headerRowHeight: listDensity.headerRowHeight
+                    headerPixelSize: listDensity.metaPixelSize
                 }
 
                 Item {
@@ -245,16 +245,16 @@ Item {
                             backend: page.backend
                             rowIndex: index
                             highlighted: !!entry && selection.isSelected(entry.id)
-                            thumbnailSlotWidth: density.thumbnailSlotWidth
-                            thumbnailSlotHeight: density.thumbnailSlotHeight
-                            deletedColumnWidth: density.modifiedColumnWidth
-                            sizeColumnWidth: density.sizeColumnWidth
-                            columnSpacing: density.columnSpacing
-                            contentPadding: density.rowPadding
-                            rowHeight: density.rowHeight
-                            textPixelSize: density.namePixelSize
-                            metaPixelSize: density.metaPixelSize
-                            iconPixelSize: density.iconPixelSize
+                            thumbnailSlotWidth: listDensity.thumbnailSlotWidth
+                            thumbnailSlotHeight: listDensity.thumbnailSlotHeight
+                            deletedColumnWidth: listDensity.modifiedColumnWidth
+                            sizeColumnWidth: listDensity.sizeColumnWidth
+                            columnSpacing: listDensity.columnSpacing
+                            contentPadding: listDensity.rowPadding
+                            rowHeight: listDensity.rowHeight
+                            textPixelSize: listDensity.namePixelSize
+                            metaPixelSize: listDensity.metaPixelSize
+                            iconPixelSize: listDensity.iconPixelSize
 
                             onSelectRequested: function (modifiers, index) {
                                 if (index < 0 || index >= page.entries.length)
@@ -277,7 +277,7 @@ Item {
                     ScrollFirstClickArea {
                         id: trashListFirstClick
                         view: trashList
-                        scrollBarSlot: metrics.scrollBarSlot
+                        scrollBarSlot: uiMetrics.scrollBarSlot
 
                         onClickedAt: function (index, modifiers, position) {
                             const item = trashList.itemAtIndex(index)
@@ -297,8 +297,8 @@ Item {
                 anchors.fill: parent
                 visible: page.gridMode
                 model: page.trashRows
-                density: density
-                metrics: metrics
+                density: listDensity
+                metrics: uiMetrics
                 reserveDetail: true
                 viewObjectName: "trashGrid"
 
@@ -317,19 +317,19 @@ Item {
                         rowIndex: index
                         activationEnabled: false
                         selected: !!entry && selection.isSelected(entry.id)
-                        contentPadding: density.gridCardPadding
-                        cardSpacing: density.gridCardSpacing
-                        nameLineHeight: density.gridNameLineHeight
-                        nameBlockHeight: density.gridNameBlockHeight
-                        thumbnailRadius: density.gridThumbnailRadius(width)
-                        thumbnailDecodeWidth: density.gridThumbnailDecodeWidth
-                        thumbnailDecodeHeight: density.gridThumbnailDecodeHeight
-                        textPixelSize: density.namePixelSize
-                        detailPixelSize: density.metaPixelSize
-                        detailLineHeight: density.gridDetailLineHeight
-                        iconPixelSize: density.gridIconPixelSize
-                        videoBadgeSize: density.gridVideoBadgeSize
-                        videoBadgeMargin: density.gridVideoBadgeMargin
+                        contentPadding: listDensity.gridCardPadding
+                        cardSpacing: listDensity.gridCardSpacing
+                        nameLineHeight: listDensity.gridNameLineHeight
+                        nameBlockHeight: listDensity.gridNameBlockHeight
+                        thumbnailRadius: listDensity.gridThumbnailRadius(width)
+                        thumbnailDecodeWidth: listDensity.gridThumbnailDecodeWidth
+                        thumbnailDecodeHeight: listDensity.gridThumbnailDecodeHeight
+                        textPixelSize: listDensity.namePixelSize
+                        detailPixelSize: listDensity.metaPixelSize
+                        detailLineHeight: listDensity.gridDetailLineHeight
+                        iconPixelSize: listDensity.gridIconPixelSize
+                        videoBadgeSize: listDensity.gridVideoBadgeSize
+                        videoBadgeMargin: listDensity.gridVideoBadgeMargin
                         detailText: entry
                                     ? qsTr("删除于 %1 · %2").arg(entry.deletedText)
                                       .arg(entry.sizeText) : qsTr("删除时间未知")
@@ -357,12 +357,12 @@ Item {
                 anchors.fill: parent
                 visible: page.showLoadingSkeleton
                 gridMode: page.gridMode
-                density: density
-                metrics: metrics
+                density: listDensity
+                metrics: uiMetrics
                 gridView: page.gridMode ? trashGrid : null
-                listTopInset: page.gridMode ? 0 : density.headerRowHeight + 4
-                trailingColumnWidths: [density.modifiedColumnWidth,
-                                       density.sizeColumnWidth]
+                listTopInset: page.gridMode ? 0 : listDensity.headerRowHeight + 4
+                trailingColumnWidths: [listDensity.modifiedColumnWidth,
+                                       listDensity.sizeColumnWidth]
             }
 
             BusyIndicator {

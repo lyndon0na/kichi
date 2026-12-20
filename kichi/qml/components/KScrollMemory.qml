@@ -57,7 +57,7 @@ QtObject {
             return
         var next = ({})
         var keys = Object.keys(savedByKey)
-        for (var i = 0; i < keys.length; i++)
+        for (let i = 0; i < keys.length; i++)
             next[keys[i]] = savedByKey[keys[i]]
         next[key] = flickable.contentY
         savedByKey = next

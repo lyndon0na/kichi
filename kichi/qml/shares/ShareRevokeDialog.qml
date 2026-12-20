@@ -31,7 +31,7 @@ Item {
         parent: Overlay.overlay
         anchors.centerIn: Overlay.overlay
         width: 400 + leftPadding + rightPadding
-        spacing: theme.gapLg
+        spacing: revokeDialog.theme.gapLg
         closePolicy: root.running ? Popup.NoAutoClose : Popup.CloseOnEscape
 
         footer: DialogFooter {

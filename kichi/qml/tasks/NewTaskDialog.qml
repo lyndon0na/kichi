@@ -294,7 +294,7 @@ KDialog {
     function countLinks(text) {
         var lines = String(text || "").split("\n")
         var count = 0
-        for (var i = 0; i < lines.length; i++) {
+        for (let i = 0; i < lines.length; i++) {
             if (lines[i].trim().length > 0)
                 count += 1
         }
@@ -304,8 +304,8 @@ KDialog {
     /// 第一行无法识别的输入（1 起）；全部有效或输入为空时返回 0。
     function firstInvalidLine(text) {
         var lines = String(text || "").split("\n")
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim()
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim()
             if (line.length > 0 && !dialog.isTaskLink(line))
                 return i + 1
         }
@@ -319,8 +319,8 @@ KDialog {
             return true
         var lower = line.toLowerCase()
         if (lower.startsWith("magnet:?")) {
-            var parts = lower.substring(8).split("&")
-            for (var i = 0; i < parts.length; i++) {
+            const parts = lower.substring(8).split("&")
+            for (let i = 0; i < parts.length; i++) {
                 if (parts[i].startsWith("xt=urn:bt"))
                     return true
             }
@@ -344,8 +344,8 @@ KDialog {
     function allMagnetLinks(text) {
         var lines = String(text || "").split("\n")
         var links = []
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim()
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim()
             if (line.length === 0)
                 continue
             if (!dialog.isMagnetLink(line))
@@ -362,8 +362,8 @@ KDialog {
         var lower = line.toLowerCase()
         if (!lower.startsWith("magnet:?"))
             return false
-        var parts = lower.substring(8).split("&")
-        for (var i = 0; i < parts.length; i++) {
+        const parts = lower.substring(8).split("&")
+        for (let i = 0; i < parts.length; i++) {
             if (parts[i].startsWith("xt=urn:bt"))
                 return true
         }
@@ -447,8 +447,8 @@ KDialog {
                 || !urls || urls.length === 0)
             return
         var accepted = []
-        for (var i = 0; i < urls.length; i++) {
-            var value = String(urls[i] || "")
+        for (let i = 0; i < urls.length; i++) {
+            const value = String(urls[i] || "")
             if (value.length > 0)
                 accepted.push(value)
         }
@@ -475,7 +475,7 @@ KDialog {
         var current = String(input.text || "").trim()
         var lines = current.length > 0 ? current.split("\n") : []
         var present = false
-        for (var i = 0; i < lines.length; i++) {
+        for (let i = 0; i < lines.length; i++) {
             if (String(lines[i]).trim() === value) {
                 present = true
                 break

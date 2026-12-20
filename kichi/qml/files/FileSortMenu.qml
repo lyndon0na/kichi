@@ -9,14 +9,14 @@ import QtQuick.Controls
 // 打勾状态在每次打开时从后端**重读**，不写绑定：MenuItem 的 checkable 没有互斥
 // 组，点一下就把 checked 换成命令值并永久断掉绑定（同一类坑），之后从表头改排序这里就同步不回来了。
 Menu {
-    id: menu
+    id: sortMenu
 
     property var backend: null
 
     title: qsTr("排序")
     // 宽度只写在菜单上
     width: 150
-    enabled: menu.backend !== null
+    enabled: sortMenu.backend !== null
 
     // 换排序列时用该列的常用方向：名称从 A 到 Z，大小和时间把大的 / 新的放前面。
     // 与 FileListHeader.defaultAscending、SearchFilterButton.defaultAscending
@@ -26,24 +26,24 @@ Menu {
     }
 
     function applyField(field) {
-        if (!menu.backend)
+        if (!sortMenu.backend)
             return
-        menu.backend.setSorting(field, menu.defaultAscending(field))
-        menu.syncMarks()
+        sortMenu.backend.setSorting(field, sortMenu.defaultAscending(field))
+        sortMenu.syncMarks()
     }
 
     function applyDirection(ascending) {
-        if (!menu.backend)
+        if (!sortMenu.backend)
             return
-        menu.backend.setSorting(menu.backend.sortField, ascending)
-        menu.syncMarks()
+        sortMenu.backend.setSorting(sortMenu.backend.sortField, ascending)
+        sortMenu.syncMarks()
     }
 
     function syncMarks() {
-        if (!menu.backend)
+        if (!sortMenu.backend)
             return
-        var field = menu.backend.sortField
-        var ascending = menu.backend.sortAscending
+        var field = sortMenu.backend.sortField
+        var ascending = sortMenu.backend.sortAscending
         nameItem.checked = field === "name"
         sizeItem.checked = field === "size"
         modifiedItem.checked = field === "modified"
@@ -52,14 +52,14 @@ Menu {
     }
 
     // 子菜单自己弹出时才同步（挂在空白菜单里时它还不是可见状态）
-    onAboutToShow: menu.syncMarks()
+    onAboutToShow: sortMenu.syncMarks()
 
     MenuItem {
         id: nameItem
         objectName: "sortByNameItem"
         text: qsTr("名称")
         checkable: true
-        onTriggered: menu.applyField("name")
+        onTriggered: sortMenu.applyField("name")
     }
 
     MenuItem {
@@ -67,7 +67,7 @@ Menu {
         objectName: "sortBySizeItem"
         text: qsTr("大小")
         checkable: true
-        onTriggered: menu.applyField("size")
+        onTriggered: sortMenu.applyField("size")
     }
 
     MenuItem {
@@ -75,7 +75,7 @@ Menu {
         objectName: "sortByModifiedItem"
         text: qsTr("修改时间")
         checkable: true
-        onTriggered: menu.applyField("modified")
+        onTriggered: sortMenu.applyField("modified")
     }
 
     MenuSeparator {}
@@ -85,7 +85,7 @@ Menu {
         objectName: "sortAscendingItem"
         text: qsTr("升序")
         checkable: true
-        onTriggered: menu.applyDirection(true)
+        onTriggered: sortMenu.applyDirection(true)
     }
 
     MenuItem {
@@ -93,6 +93,6 @@ Menu {
         objectName: "sortDescendingItem"
         text: qsTr("降序")
         checkable: true
-        onTriggered: menu.applyDirection(false)
+        onTriggered: sortMenu.applyDirection(false)
     }
 }

@@ -59,7 +59,7 @@ Item {
             return
 
         if (typeof backend.thumbnailPath === "function") {
-            var cached = backend.thumbnailPath(String(entry.id))
+            const cached = backend.thumbnailPath(String(entry.id))
             if (cached && cached.length > 0) {
                 localUri = cached
                 return

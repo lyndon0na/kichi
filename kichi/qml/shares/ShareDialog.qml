@@ -62,7 +62,7 @@ Item {
         parent: Overlay.overlay
         anchors.centerIn: Overlay.overlay
         width: 420 + leftPadding + rightPadding
-        spacing: theme.gapLg
+        spacing: shareDialog.theme.gapLg
         closePolicy: root.running ? Popup.NoAutoClose : Popup.CloseOnEscape
 
         property string stage: "form"

@@ -50,7 +50,7 @@ Item {
     property real pendingScrollY: 0
 
     FileListDensity {
-        id: density
+        id: libraryDensity
         objectName: "libraryDensity"
     }
     EntryRows {
@@ -58,7 +58,7 @@ Item {
         // 页面离开前台后释放行模型和委托；cachedEntries 仍保留，回来可立即恢复。
         source: page.active ? page.entries : []
     }
-    UiMetrics { id: metrics }
+    UiMetrics { id: uiMetrics }
     KTheme { id: theme }
 
     KScrollMemory {
@@ -362,14 +362,14 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: metrics.pageMargin
+        anchors.topMargin: uiMetrics.pageMargin
         spacing: 8
 
         Label {
             objectName: "libraryError"
             Layout.fillWidth: true
-            Layout.leftMargin: metrics.pageMargin
-            Layout.rightMargin: metrics.pageMargin
+            Layout.leftMargin: uiMetrics.pageMargin
+            Layout.rightMargin: uiMetrics.pageMargin
             visible: text.length > 0
             text: page.errorText
             color: theme.danger
@@ -388,13 +388,13 @@ Item {
 
                 LibraryTableHeader {
                     Layout.fillWidth: true
-                    thumbnailSlotWidth: density.thumbnailSlotWidth
-                    primaryColumnWidth: density.sizeColumnWidth
-                    secondaryColumnWidth: density.modifiedColumnWidth
-                    contentPadding: density.rowPadding
-                    columnSpacing: density.columnSpacing
-                    headerRowHeight: density.headerRowHeight
-                    headerPixelSize: density.metaPixelSize
+                    thumbnailSlotWidth: libraryDensity.thumbnailSlotWidth
+                    primaryColumnWidth: libraryDensity.sizeColumnWidth
+                    secondaryColumnWidth: libraryDensity.modifiedColumnWidth
+                    contentPadding: libraryDensity.rowPadding
+                    columnSpacing: libraryDensity.columnSpacing
+                    headerRowHeight: libraryDensity.headerRowHeight
+                    headerPixelSize: libraryDensity.metaPixelSize
                     primaryLabel: page.primaryHeader
                     secondaryLabel: page.secondaryHeader
                 }
@@ -446,18 +446,18 @@ Item {
                             backend: page.backend
                             rowIndex: index
                             highlighted: ListView.isCurrentItem
-                            thumbnailSlotWidth: density.thumbnailSlotWidth
-                            thumbnailSlotHeight: density.thumbnailSlotHeight
-                            primaryColumnWidth: density.sizeColumnWidth
-                            secondaryColumnWidth: density.modifiedColumnWidth
-                            columnSpacing: density.columnSpacing
-                            contentPadding: density.rowPadding
-                            rowHeight: density.rowHeight
-                            textPixelSize: density.namePixelSize
-                            metaPixelSize: density.metaPixelSize
-                            iconPixelSize: density.iconPixelSize
-                            videoBadgeSize: density.listVideoBadgeSize
-                            videoBadgeMargin: density.listVideoBadgeMargin
+                            thumbnailSlotWidth: libraryDensity.thumbnailSlotWidth
+                            thumbnailSlotHeight: libraryDensity.thumbnailSlotHeight
+                            primaryColumnWidth: libraryDensity.sizeColumnWidth
+                            secondaryColumnWidth: libraryDensity.modifiedColumnWidth
+                            columnSpacing: libraryDensity.columnSpacing
+                            contentPadding: libraryDensity.rowPadding
+                            rowHeight: libraryDensity.rowHeight
+                            textPixelSize: libraryDensity.namePixelSize
+                            metaPixelSize: libraryDensity.metaPixelSize
+                            iconPixelSize: libraryDensity.iconPixelSize
+                            videoBadgeSize: libraryDensity.listVideoBadgeSize
+                            videoBadgeMargin: libraryDensity.listVideoBadgeMargin
                             playLoading: page.isPlayLoading(entry.id)
                             playing: page.isPlaying(entry.id)
                             previewImages: true
@@ -485,7 +485,7 @@ Item {
                     ScrollFirstClickArea {
                         id: libraryListFirstClick
                         view: libraryList
-                        scrollBarSlot: metrics.scrollBarSlot
+                        scrollBarSlot: uiMetrics.scrollBarSlot
 
                         onClickedAt: function (index, modifiers, position) {
                             const item = libraryList.itemAtIndex(index)
@@ -506,8 +506,8 @@ Item {
                     Layout.fillHeight: true
                     visible: !page.gridMode && page.dateGrouped
                     libraryPage: page.dateGrouped ? page : null
-                    density: density
-                    metrics: metrics
+                    density: libraryDensity
+                    metrics: uiMetrics
                     onKeyPressed: function (event) { page.handleKey(event) }
                     onContentHeightChanged: page.restoreScroll()
                 }
@@ -520,8 +520,8 @@ Item {
                 anchors.fill: parent
                 visible: page.gridMode && !page.dateGrouped
                 model: page.dateGrouped ? null : page.libraryRows
-                density: density
-                metrics: metrics
+                density: libraryDensity
+                metrics: uiMetrics
                 reserveDetail: true
                 viewObjectName: page.dateGrouped ? "libraryUngroupedGrid" : "libraryGrid"
 
@@ -544,7 +544,7 @@ Item {
                         height: libraryGrid.itemHeight
                         libraryPage: page
                         entryIndex: index
-                        density: density
+                        density: libraryDensity
                         previewImages: true
 
                         onEntrySelected: function (entryIndex, modifiers) {
@@ -581,8 +581,8 @@ Item {
                 anchors.fill: parent
                 visible: page.gridMode && page.dateGrouped
                 libraryPage: page
-                density: density
-                metrics: metrics
+                density: libraryDensity
+                metrics: uiMetrics
 
                 onKeyPressed: function (event) {
                     page.handleKey(event)
@@ -594,13 +594,13 @@ Item {
                 anchors.fill: parent
                 visible: page.showLoadingSkeleton
                 gridMode: page.gridMode
-                density: density
-                metrics: metrics
+                density: libraryDensity
+                metrics: uiMetrics
                 gridView: page.gridMode
                           ? (page.dateGrouped ? libraryGroupedGrid : libraryGrid) : null
-                listTopInset: page.gridMode ? 0 : density.headerRowHeight + 4
-                trailingColumnWidths: [density.sizeColumnWidth,
-                                       density.modifiedColumnWidth]
+                listTopInset: page.gridMode ? 0 : libraryDensity.headerRowHeight + 4
+                trailingColumnWidths: [libraryDensity.sizeColumnWidth,
+                                       libraryDensity.modifiedColumnWidth]
             }
 
             BusyIndicator {

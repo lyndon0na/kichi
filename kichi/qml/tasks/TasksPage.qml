@@ -44,7 +44,7 @@ Item {
     readonly property int finishedCount: {
         var tasks = page.backend ? page.backend.tasks : []
         var n = 0
-        for (var i = 0; i < tasks.length; i++) {
+        for (let i = 0; i < tasks.length; i++) {
             if (tasks[i].settled === true)
                 n++
         }
@@ -132,7 +132,7 @@ Item {
     readonly property int activeCount: {
         var tasks = page.backend ? page.backend.tasks : []
         var n = 0
-        for (var i = 0; i < tasks.length; i++) {
+        for (let i = 0; i < tasks.length; i++) {
             if (!tasks[i].settled)
                 n++
         }
@@ -308,7 +308,7 @@ Item {
 
     function taskById(id) {
         const tasks = page.backend && page.backend.tasks ? page.backend.tasks : []
-        for (var i = 0; i < tasks.length; i++) {
+        for (let i = 0; i < tasks.length; i++) {
             if (String(tasks[i].id) === String(id))
                 return tasks[i]
         }
@@ -347,7 +347,7 @@ Item {
             return false
         const ids = page.backend.playingIds || []
         const target = String(id)
-        for (var i = 0; i < ids.length; i++) {
+        for (let i = 0; i < ids.length; i++) {
             if (String(ids[i]) === target)
                 return true
         }
@@ -368,20 +368,20 @@ Item {
         }
         var wanted = page.backend && page.backend.tasks ? page.backend.tasks : []
         var wantedIds = {}
-        for (var i = 0; i < wanted.length; i++)
+        for (let i = 0; i < wanted.length; i++)
             wantedIds[wanted[i].id] = true
 
         // 1. 倒序删掉已经不在列表里的任务
-        for (var stale = taskRows.count - 1; stale >= 0; stale--) {
+        for (let stale = taskRows.count - 1; stale >= 0; stale--) {
             if (wantedIds[taskRows.get(stale).key] === undefined)
                 taskRows.remove(stale)
         }
 
         // 2. 缺的先追加到末尾，保证下一步行数与目标一致
         var present = {}
-        for (var p = 0; p < taskRows.count; p++)
+        for (let p = 0; p < taskRows.count; p++)
             present[taskRows.get(p).key] = true
-        for (var add = 0; add < wanted.length; add++) {
+        for (let add = 0; add < wanted.length; add++) {
             if (present[wanted[add].id] === undefined) {
                 taskRows.append(normalize(wanted[add]))
                 present[wanted[add].id] = true
@@ -389,12 +389,12 @@ Item {
         }
 
         // 3. 从尾往前对齐顺序：后面的位置已经固定，要的行一定在前面
-        for (var target = wanted.length - 1; target >= 0 && target < taskRows.count; target--) {
-            var id = wanted[target].id
+        for (let target = wanted.length - 1; target >= 0 && target < taskRows.count; target--) {
+            const id = wanted[target].id
             if (taskRows.get(target).key === id)
                 continue
-            var from = -1
-            for (var scan = target - 1; scan >= 0; scan--) {
+            let from = -1
+            for (let scan = target - 1; scan >= 0; scan--) {
                 if (taskRows.get(scan).key === id) {
                     from = scan
                     break
@@ -409,10 +409,10 @@ Item {
             taskRows.remove(taskRows.count - 1)
 
         // 位置对上后，再补字段差异（进度 / 状态 / 说明）
-        for (var at = 0; at < wanted.length && at < taskRows.count; at++) {
-            var item = normalize(wanted[at])
-            var current = taskRows.get(at)
-            for (var field in item) {
+        for (let at = 0; at < wanted.length && at < taskRows.count; at++) {
+            const item = normalize(wanted[at])
+            const current = taskRows.get(at)
+            for (let field in item) {
                 if (current[field] !== item[field])
                     taskRows.setProperty(at, field, item[field])
             }

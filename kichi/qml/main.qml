@@ -10,7 +10,7 @@ ApplicationWindow {
 
     title: "kichi"
     // 上次关窗时的尺寸在 Component.onCompleted 里赋一次（见下），这里只放默认值。
-    // ⚠ 绝不能写成绑定读 backend.windowWidth：cxx-qt 所有属性共用一个 NOTIFY 信号，
+    // ⚠ 绝不能写成绑定读 appBackend.windowWidth：cxx-qt 所有属性共用一个 NOTIFY 信号，
     //   任何一次 notify()（包括最大化后 0.5 s 的防抖存盘自己）都会让绑定重新求值，
     //   把已经最大化的窗口按旧尺寸 resize 回去——现象是点最大化后放大一下又缩回
     //   原尺寸、落到屏幕左上角（2026-10-28 用户实机 + kdotool 0.4 s 内复现）。
@@ -21,11 +21,11 @@ ApplicationWindow {
     // 走 KTheme 而不是直接 `palette.base`：运行中切换系统深浅色时，
     // ApplicationWindow 自身的 palette 绑定不一定跟着应用调色板更新，
     // 子项里的 KTheme 会更新（否则会出现卡片已变暗、窗口底色还是浅色）。
-    color: theme.surface
+    color: appTheme.surface
 
     // 会话对象：构造时自动恢复 KWallet 里的登录态
     Kichi {
-        id: backend
+        id: appBackend
     }
 
     // 文件直链是带签名的临时地址：只在 Rust 侧取一次，信号一到就写剪贴板，
@@ -35,14 +35,14 @@ ApplicationWindow {
     }
 
     Connections {
-        target: backend
+        target: appBackend
 
         function onFileLinkReady(id, url) {
             fileLinkClipboard.copyText(url)
         }
     }
 
-    property bool signedIn: backend.authState === "signedIn"
+    property bool signedIn: appBackend.authState === "signedIn"
     // 退出登录（或令牌失效）后设置对话框不能再留着
     onSignedInChanged: {
         if (!root.signedIn)
@@ -56,14 +56,14 @@ ApplicationWindow {
     property bool reallyQuitting: false
 
     Component.onCompleted: {
-        // 记忆的尺寸只在这里赋一次：赋值会替换声明处的默认值，之后 backend 再怎么
+        // 记忆的尺寸只在这里赋一次：赋值会替换声明处的默认值，之后 appBackend 再怎么
         // notify 也不会带着窗口尺寸跑（原因见 title 上方注释）
-        if (backend.windowWidth > 0)
-            root.width = backend.windowWidth
-        if (backend.windowHeight > 0)
-            root.height = backend.windowHeight
-        backend.warmUp()
-        if (backend.windowMaximized)
+        if (appBackend.windowWidth > 0)
+            root.width = appBackend.windowWidth
+        if (appBackend.windowHeight > 0)
+            root.height = appBackend.windowHeight
+        appBackend.warmUp()
+        if (appBackend.windowMaximized)
             showMaximized()
         else
             isMaximized = false
@@ -81,7 +81,7 @@ ApplicationWindow {
     // 重新获得焦点：让本地索引与网盘对一次账（Rust 侧有 60 秒冷却与单飞）
     onActiveChanged: {
         if (root.active && root.signedIn)
-            backend.onWindowActivated()
+            appBackend.onWindowActivated()
     }
 
     // 拖窗口边缘会连续触发尺寸变化：防抖后再落盘
@@ -89,9 +89,9 @@ ApplicationWindow {
         id: saveGeometryTimer
         interval: 500
         onTriggered: {
-            var w = root.isMaximized ? backend.windowWidth : root.width
-            var h = root.isMaximized ? backend.windowHeight : root.height
-            backend.saveWindowGeometry(w, h, root.isMaximized)
+            var w = root.isMaximized ? appBackend.windowWidth : root.width
+            var h = root.isMaximized ? appBackend.windowHeight : root.height
+            appBackend.saveWindowGeometry(w, h, root.isMaximized)
         }
     }
 
@@ -100,17 +100,17 @@ ApplicationWindow {
         // （Qt.quit() 同样会触发 onClosing，不特判就会出现
         //  「点了退出图标还在、窗口也点不回来」——2026-10-26 用户实测）
         if (root.reallyQuitting) {
-            backend.shutdownTray()
-            backend.shutdownPlayers()
+            appBackend.shutdownTray()
+            appBackend.shutdownPlayers()
             return
         }
-        if (backend.closeToTray && backend.trayAvailable) {
+        if (appBackend.closeToTray && appBackend.trayAvailable) {
             close.accepted = false
             saveGeometryTimer.stop()
             // 最大化时保留上一次普通尺寸，别把最大化尺寸当成还原尺寸
-            var w = root.isMaximized ? backend.windowWidth : root.width
-            var h = root.isMaximized ? backend.windowHeight : root.height
-            backend.saveWindowGeometry(w, h, root.isMaximized)
+            const w = root.isMaximized ? appBackend.windowWidth : root.width
+            const h = root.isMaximized ? appBackend.windowHeight : root.height
+            appBackend.saveWindowGeometry(w, h, root.isMaximized)
             settingsDialog.close()
             root.hiddenToTray = true
             root.hide()
@@ -120,8 +120,8 @@ ApplicationWindow {
             // main.rs 关掉了 quitOnLastWindowClosed（播放窗口是独立顶层窗口），
             // 所以这里必须显式退出，不能指望「最后一个窗口关掉自动结束进程」。
             root.reallyQuitting = true
-            backend.shutdownTray()
-            backend.shutdownPlayers()
+            appBackend.shutdownTray()
+            appBackend.shutdownPlayers()
             Qt.quit()
         }
     }
@@ -135,21 +135,21 @@ ApplicationWindow {
     // 托盘事件：用 Connections 而不是 onXxxChanged（后者对 cxx-qt 生成的
     // 信号名推导不可靠，实测会报 "Cannot assign to non-existent property"）
     Connections {
-        target: backend
+        target: appBackend
 
         function onChanged() {
             // 显示：托盘点了图标或「显示 kichi」
-            if (backend.trayShowRequested > 0 && root.lastTrayShow !== backend.trayShowRequested) {
-                root.lastTrayShow = backend.trayShowRequested
+            if (appBackend.trayShowRequested > 0 && root.lastTrayShow !== appBackend.trayShowRequested) {
+                root.lastTrayShow = appBackend.trayShowRequested
                 root.restoreFromTray()
             }
             // 退出：托盘「退出」，真退出而不是缩回托盘。
             // 必须先注销托盘，否则 KDE 面板会留下点不动的僵尸图标；
             // 停播要在这里显式做一次，主窗口可能已经缩在托盘里。
-            if (backend.quitRequested) {
+            if (appBackend.quitRequested) {
                 root.reallyQuitting = true
-                backend.shutdownTray()
-                backend.shutdownPlayers()
+                appBackend.shutdownTray()
+                appBackend.shutdownPlayers()
                 Qt.quit()
             }
         }
@@ -158,7 +158,7 @@ ApplicationWindow {
         // 第一次下载不发这个信号——不打断用户正在浏览的目录。
         // 窗口最小化 / 在托盘时照常切页，但不主动把窗口弹出来（现状）。
         function onLocateTransfer(sourceId) {
-            backend.clearStatusMessage()
+            appBackend.clearStatusMessage()
             const target = root.transferPageForSource(sourceId)
             root.currentPage = target
             const view = target === pageIds.upload ? uploadPage : downloadPage
@@ -203,7 +203,7 @@ ApplicationWindow {
         interval: 100
         running: true
         repeat: true
-        onTriggered: backend.pump()
+        onTriggered: appBackend.pump()
     }
 
     StackLayout {
@@ -211,7 +211,7 @@ ApplicationWindow {
         currentIndex: root.signedIn ? 1 : 0
 
         LoginPage {
-            backend: backend
+            backend: appBackend
         }
 
         RowLayout {
@@ -220,11 +220,11 @@ ApplicationWindow {
             SideBar {
                 Layout.preferredWidth: root.width < 760 ? 168 : 208
                 Layout.fillHeight: true
-                backend: backend
+                backend: appBackend
                 currentIndex: root.currentPage
-                localTaskCount: backend.downloadActive + backend.uploadActive
-                uploadTaskCount: backend.uploadActive
-                downloadTaskCount: backend.downloadActive
+                localTaskCount: appBackend.downloadActive + appBackend.uploadActive
+                uploadTaskCount: appBackend.uploadActive
+                downloadTaskCount: appBackend.downloadActive
                 offlineTaskCount: cloudDownloadPage.activeCount
                 settingsActive: settingsDialog.visible
                 onPageRequested: function (index) {
@@ -232,16 +232,16 @@ ApplicationWindow {
                 }
                 onNewTaskRequested: {
                     // 文件页按当前目录落盘；其它页面沿用官方默认下载目录。
-                    if (root.currentPage === pageIds.files && backend) {
-                        const crumbs = backend.breadcrumb || []
+                    if (root.currentPage === pageIds.files && appBackend) {
+                        const crumbs = appBackend.breadcrumb || []
                         const parts = []
                         for (let i = 0; i < crumbs.length; ++i)
                             parts.push(String(crumbs[i]))
                         const folderPath = parts.length > 0
                                          ? parts.join(" / ") : qsTr("全部文件")
                         cloudDownloadPage.openNewTaskDialog(
-                            backend.currentDirId, folderPath,
-                            backend.currentPath())
+                            appBackend.currentDirId, folderPath,
+                            appBackend.currentPath())
                     } else {
                         cloudDownloadPage.openNewTaskDialog()
                     }
@@ -253,7 +253,7 @@ ApplicationWindow {
             Rectangle {
                 Layout.preferredWidth: 1
                 Layout.fillHeight: true
-                color: theme.hairline
+                color: appTheme.hairline
             }
 
             ColumnLayout {
@@ -288,9 +288,9 @@ ApplicationWindow {
                             y: 0
                         }
                         // 一级标题：18px Bold，和正文（13）拉开层级
-                        font.pixelSize: theme.fontTitle
+                        font.pixelSize: appTheme.fontTitle
                         font.weight: Font.Bold
-                        color: theme.textPrimary
+                        color: appTheme.textPrimary
                     }
 
                     ShareHeaderControls {
@@ -298,7 +298,7 @@ ApplicationWindow {
 
                         visible: root.currentPage === pageIds.shares
                         anchors.left: pageTitleLabel.right
-                        anchors.leftMargin: theme.gapSm
+                        anchors.leftMargin: appTheme.gapSm
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         target: sharesPage
@@ -308,7 +308,7 @@ ApplicationWindow {
                         visible: root.currentPage === pageIds.upload
                                  || root.currentPage === pageIds.download
                         anchors.left: pageTitleLabel.right
-                        anchors.leftMargin: theme.gapSm
+                        anchors.leftMargin: appTheme.gapSm
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         target: root.currentPage === pageIds.upload ? uploadPage : downloadPage
@@ -317,7 +317,7 @@ ApplicationWindow {
                     TaskHeaderControls {
                         visible: root.currentPage === pageIds.cloudDownload
                         anchors.left: pageTitleLabel.right
-                        anchors.leftMargin: theme.gapSm
+                        anchors.leftMargin: appTheme.gapSm
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         target: cloudDownloadPage
@@ -326,7 +326,7 @@ ApplicationWindow {
                     TrashHeaderControls {
                         visible: root.currentPage === pageIds.trash
                         anchors.left: pageTitleLabel.right
-                        anchors.leftMargin: theme.gapSm
+                        anchors.leftMargin: appTheme.gapSm
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         target: trashPage
@@ -341,7 +341,7 @@ ApplicationWindow {
                                 : root.currentPage === pageIds.playbackHistory
                                   ? playbackHistoryPage : starredPage
                         anchors.left: pageTitleLabel.right
-                        anchors.leftMargin: theme.gapSm
+                        anchors.leftMargin: appTheme.gapSm
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                     }
@@ -356,13 +356,13 @@ ApplicationWindow {
                         width: {
                             const center = titleRow.width / 2
                             const leftEdge = pageTitleLabel.x + pageTitleLabel.width
-                                            + theme.gapMd
-                            const rightEdge = filesHeaderActions.x - theme.gapMd
+                                            + appTheme.gapMd
+                            const rightEdge = filesHeaderActions.x - appTheme.gapMd
                             const available = 2 * Math.min(center - leftEdge,
                                                            rightEdge - center)
                             return Math.max(160, Math.min(420, available))
                         }
-                        backend: backend
+                        backend: appBackend
                     }
 
                     // 目录操作带文字；刷新固定排在最后。
@@ -372,7 +372,7 @@ ApplicationWindow {
                         visible: root.currentPage === pageIds.files
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        backend: backend
+                        backend: appBackend
                         target: filesPage
                         newTaskTarget: cloudDownloadPage
                     }
@@ -463,7 +463,7 @@ ApplicationWindow {
 
                             var sep = crumbBar.separatorWidth
                             var widths = []
-                            for (var i = 0; i < n; ++i)
+                            for (let i = 0; i < n; ++i)
                                 widths.push(crumbBar.crumbWidth(names[i], i === n - 1))
 
                             // 当前级优先占位；容器窄到连它都放不下时也让它让一点，
@@ -477,10 +477,10 @@ ApplicationWindow {
 
                             var items = [{ i: 0, w: widths[0] }]
                             var middle = []
-                            for (var j = n - 2; j >= 1; --j) {
+                            for (let j = n - 2; j >= 1; --j) {
                                 // 更早的层级还没显示时，中间要留「...」的位置
-                                var reserve = (j > 1 ? crumbBar.ellipsisWidth : 0) + sep
-                                var room = avail - reserve
+                                const reserve = (j > 1 ? crumbBar.ellipsisWidth : 0) + sep
+                                const room = avail - reserve
                                 if (room >= widths[j]) {
                                     middle.unshift({ i: j, w: widths[j] })
                                     avail -= widths[j] + sep
@@ -605,10 +605,10 @@ ApplicationWindow {
                                             objectName: "crumbDropHighlight"
                                             anchors.fill: parent
                                             anchors.margins: -4
-                                            radius: theme.radiusSmall
-                                            color: theme.accentSoft
+                                            radius: appTheme.radiusSmall
+                                            color: appTheme.accentSoft
                                             border.width: 2
-                                            border.color: theme.accent
+                                            border.color: appTheme.accent
                                             visible: !crumb.ellipsis
                                                      && filesPage.internalDrag
                                                         .isHoveredCrumb(
@@ -620,8 +620,8 @@ ApplicationWindow {
                                     // 加载中转圈：只跟在当前目录名后面
                                     BusyIndicator {
                                         visible: crumb.current
-                                                 && (backend.filesLoading
-                                                     || backend.filesRefreshing)
+                                                 && (appBackend.filesLoading
+                                                     || appBackend.filesRefreshing)
                                         running: visible
                                         Layout.preferredWidth: 18
                                         Layout.preferredHeight: 18
@@ -641,7 +641,7 @@ ApplicationWindow {
                         Layout.alignment: Qt.AlignVCenter
                         // 搜索时状态行已经有一个，避免同屏出现两个一模一样的按钮
                         visible: !filesPage.searching
-                        backend: backend
+                        backend: appBackend
                         onFilterChanged: searchBar.rerunAfterFilterChange()
                     }
                 }
@@ -657,7 +657,7 @@ ApplicationWindow {
 
                     FilesPage {
                         id: filesPage
-                        backend: backend
+                        backend: appBackend
                         windowVisible: root.visible
                         playMenuEnabled: root.currentPage === pageIds.files
                                          || pageIds.transferPages.indexOf(root.currentPage) >= 0
@@ -667,13 +667,13 @@ ApplicationWindow {
 
                     SharesPage {
                         id: sharesPage
-                        backend: backend
+                        backend: appBackend
                         active: root.currentPage === pageIds.shares
                     }
 
                     TransfersPage {
                         id: uploadPage
-                        backend: backend
+                        backend: appBackend
                         direction: "upload"
                         active: root.currentPage === pageIds.upload
                         viewportWidth: root.width
@@ -681,30 +681,30 @@ ApplicationWindow {
 
                     TrashPage {
                         id: trashPage
-                        backend: backend
+                        backend: appBackend
                     }
 
                     RecentSavedPage {
                         id: recentSavedPage
-                        backend: backend
+                        backend: appBackend
                         active: root.currentPage === pageIds.recentSaved
                     }
 
                     PlaybackHistoryPage {
                         id: playbackHistoryPage
-                        backend: backend
+                        backend: appBackend
                         active: root.currentPage === pageIds.playbackHistory
                     }
 
                     StarredPage {
                         id: starredPage
-                        backend: backend
+                        backend: appBackend
                         active: root.currentPage === pageIds.starred
                     }
 
                     TransfersPage {
                         id: downloadPage
-                        backend: backend
+                        backend: appBackend
                         direction: "download"
                         active: root.currentPage === pageIds.download
                         viewportWidth: root.width
@@ -712,17 +712,17 @@ ApplicationWindow {
 
                     TasksPage {
                         id: cloudDownloadPage
-                        backend: backend
+                        backend: appBackend
                         active: root.currentPage === pageIds.cloudDownload
                         onOpenFolderRequested: function (fileId) {
-                            backend.openTaskFolder(fileId)
+                            appBackend.openTaskFolder(fileId)
                         }
                         onRevealLocationRequested: function (fileId) {
-                            backend.revealTaskEntry(fileId)
+                            appBackend.revealTaskEntry(fileId)
                         }
                         onPlayRequested: function (fileId, position) {
                             filesPage.preparePlayMenu(position)
-                            backend.requestTaskPlay(fileId)
+                            appBackend.requestTaskPlay(fileId)
                         }
                     }
                 }
@@ -737,7 +737,7 @@ ApplicationWindow {
     // 所以贴 parent.bottom 就已经在底栏之上。
     PlayToast {
         id: playToast
-        backend: backend
+        backend: appBackend
         inlineLoading: {
             if (root.currentPage === pageIds.files)
                 return filesPage.showsInlinePlayLoading
@@ -757,7 +757,7 @@ ApplicationWindow {
     // 主窗口照常可以浏览文件。关闭 / 播完自动收起（见 PlaybackWindow.qml）。
     PlaybackWindow {
         id: playbackWindow
-        backend: backend
+        backend: appBackend
     }
 
     // 底栏：左侧单槽消息 + 右侧当前页面的数量摘要。消息默认显示当前页面 /
@@ -768,13 +768,13 @@ ApplicationWindow {
         id: statusBar
 
         readonly property int barHeight: 32
-        readonly property string message: backend.statusMessage
+        readonly property string message: appBackend.statusMessage
         readonly property string shownText: message.length > 0
                                              ? message : root.pageContextText()
-        readonly property bool taskNavigationLoading: backend !== null
-                && String(backend.taskFolderLoadingId || "").length > 0
-        readonly property bool indexBuilding: backend !== null
-                && backend.indexBuilding === true
+        readonly property bool taskNavigationLoading: appBackend !== null
+                && String(appBackend.taskFolderLoadingId || "").length > 0
+        readonly property bool indexBuilding: appBackend !== null
+                && appBackend.indexBuilding === true
         // 右侧数量摘要的宽度上限：太长时截断，不把左侧上下文挤没
         readonly property real countWidth: Math.min(statusBarCount.implicitWidth, 220)
         // 状态文字允许占用的最大宽度：扣掉页边距、其它底栏控件与间距。
@@ -784,7 +784,7 @@ ApplicationWindow {
             0,
             width
             - metrics.pageMargin * 2
-            - theme.gapSm * 4
+            - appTheme.gapSm * 4
             - (taskNavigationLoading ? 14 : 0)
             - (indexBuilding ? statusBarIndexBuild.implicitWidth : 0)
             - statusBar.countWidth)
@@ -794,7 +794,7 @@ ApplicationWindow {
 
         Rectangle {
             anchors.fill: parent
-            color: theme.surfaceRaised
+            color: appTheme.surfaceRaised
         }
 
         // 顶部细线：与内容自然过渡，不用硬边框
@@ -803,7 +803,7 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             implicitHeight: 1
-            color: theme.hairline
+            color: appTheme.hairline
         }
 
         // 磁链秒传进度：顶边细线按完成比例推进，结束后由后端归零隐藏。
@@ -812,13 +812,13 @@ ApplicationWindow {
             anchors.top: parent.top
             anchors.left: parent.left
             height: 2
-            visible: backend !== null && backend.magnetSaving === true
-            width: parent.width * (backend !== null
-                                   ? Math.max(0, Math.min(1, backend.magnetSaveProgress))
+            visible: appBackend !== null && appBackend.magnetSaving === true
+            width: parent.width * (appBackend !== null
+                                   ? Math.max(0, Math.min(1, appBackend.magnetSaveProgress))
                                    : 0)
-            color: theme.accent
+            color: appTheme.accent
             Behavior on width {
-                NumberAnimation { duration: theme.motionFast }
+                NumberAnimation { duration: appTheme.motionFast }
             }
         }
 
@@ -826,7 +826,7 @@ ApplicationWindow {
             anchors.fill: parent
             anchors.leftMargin: metrics.pageMargin
             anchors.rightMargin: metrics.pageMargin
-            spacing: theme.gapSm
+            spacing: appTheme.gapSm
 
             BusyIndicator {
                 objectName: "statusBarLoadingSpinner"
@@ -846,15 +846,15 @@ ApplicationWindow {
                 text: statusBar.shownText
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
-                color: statusBar.message.length > 0 ? theme.textSecondary : theme.textMuted
-                font.pixelSize: theme.fontMeta
+                color: statusBar.message.length > 0 ? appTheme.textSecondary : appTheme.textMuted
+                font.pixelSize: appTheme.fontMeta
             }
 
             // 本地索引全量建库：不确定进度 + 取消，紧挨着状态文字
             IndexBuildStatus {
                 id: statusBarIndexBuild
                 objectName: "statusBarIndexBuild"
-                backend: backend
+                backend: appBackend
                 Layout.alignment: Qt.AlignVCenter
             }
 
@@ -871,8 +871,8 @@ ApplicationWindow {
                 Layout.maximumWidth: 220
                 visible: text.length > 0
                 text: root.pageCountText()
-                color: theme.textMuted
-                font.pixelSize: theme.fontMeta
+                color: appTheme.textMuted
+                font.pixelSize: appTheme.fontMeta
                 elide: Text.ElideRight
             }
         }
@@ -881,7 +881,7 @@ ApplicationWindow {
     // 设置是应用内模态浮层，不占页面栈；Ctrl+, 与侧栏齿轮都走 openSettings()
     SettingsDialog {
         id: settingsDialog
-        backend: backend
+        backend: appBackend
         onSignOutRequested: signOutDialog.open()
     }
 
@@ -889,7 +889,7 @@ ApplicationWindow {
         id: signOutDialog
         onConfirmed: {
             settingsDialog.close()
-            backend.signOut()
+            appBackend.signOut()
         }
     }
 
@@ -905,7 +905,7 @@ ApplicationWindow {
             property: "opacity"
             from: 0
             to: 1
-            duration: theme.motionNormal
+            duration: appTheme.motionNormal
             easing.type: Easing.OutCubic
         }
 
@@ -914,16 +914,16 @@ ApplicationWindow {
             property: "opacity"
             from: 0
             to: 1
-            duration: theme.motionNormal
+            duration: appTheme.motionNormal
             easing.type: Easing.OutCubic
         }
 
         NumberAnimation {
             target: pageTitleShift
             property: "y"
-            from: theme.motionPageLift
+            from: appTheme.motionPageLift
             to: 0
-            duration: theme.motionNormal
+            duration: appTheme.motionNormal
             easing.type: Easing.OutCubic
         }
     }
@@ -936,9 +936,9 @@ ApplicationWindow {
 
     /// 面包屑的各级目录名。模板里的 model / 长度 / 折叠判断都从这里取，
     // 保证三者永远是同一份数据（分开读后端时，改一处容易忘另一处）
-    readonly property var crumbs: backend ? backend.breadcrumb : []
+    readonly property var crumbs: appBackend ? appBackend.breadcrumb : []
     /// 与 crumbs 下标一一对应的目录 id（根目录为空串）：拖到面包屑时用它定位目标
-    readonly property var crumbIds: backend ? backend.breadcrumbIds : []
+    readonly property var crumbIds: appBackend ? appBackend.breadcrumbIds : []
 
     // 页面级尺寸常量（滚动条悬浮宽度 / 页边距），与各页共用同一套数字
     UiMetrics {
@@ -951,7 +951,7 @@ ApplicationWindow {
 
     // 全局视觉令牌（圆角 / 间距 / 字号 / 表面色）
     KTheme {
-        id: theme
+        id: appTheme
     }
 
     function pageTitle() {
@@ -976,14 +976,14 @@ ApplicationWindow {
 
     function navigateTo(pageIndex) {
         // 秒传在后台跑时保留进度文案，切页不能把「正在保存 x/y」清掉。
-        if (root.currentPage !== pageIndex && !(backend !== null && backend.magnetSaving))
-            backend.clearStatusMessage()
+        if (root.currentPage !== pageIndex && !(appBackend !== null && appBackend.magnetSaving))
+            appBackend.clearStatusMessage()
         root.currentPage = pageIndex
     }
 
     /// 传输条目再一次被点击定位时，按记录方向选择上传页或下载页。
     function transferPageForSource(sourceId) {
-        const source = backend ? backend.transfers || [] : []
+        const source = Array.from(appBackend ? appBackend.transfers || [] : [])
         const target = String(sourceId || "")
         for (let i = 0; i < source.length; ++i) {
             const row = source[i]
@@ -1008,21 +1008,21 @@ ApplicationWindow {
     /// 不另起网络请求，也不把常规刷新写进 statusMessage。
     /// 底栏左侧：当前页面 / 目录的上下文；数量摘要拆到 pageCountText。
     function pageContextText() {
-        if (!backend)
+        if (!appBackend)
             return ""
         if (root.currentPage === pageIds.files) {
-            if (backend.searchActive) {
-                if (!backend.searchSettled) {
+            if (appBackend.searchActive) {
+                if (!appBackend.searchSettled) {
                     // 本地索引没有「已扫多少条」的进度，别借用网络扫描的文案
-                    if (backend.searchSource === "index")
+                    if (appBackend.searchSource === "index")
                         return qsTr("正在本地索引里搜索…")
                     return qsTr("全盘搜索并建立索引")
                 }
-                return qsTr("搜索「%1」").arg(backend.searchQuery)
+                return qsTr("搜索「%1」").arg(appBackend.searchQuery)
             }
             const folder = root.crumbs.length > 0
                     ? root.crumbs[root.crumbs.length - 1] : qsTr("全部文件")
-            if (backend.filesLoading)
+            if (appBackend.filesLoading)
                 return qsTr("正在读取「%1」…").arg(folder)
             return folder
         }
@@ -1043,32 +1043,33 @@ ApplicationWindow {
 
     /// 底栏右侧：当前页面的数量 / 进度摘要；没有可显示的内容时返回空串。
     function pageCountText() {
-        if (!backend)
+        if (!appBackend)
             return ""
         if (root.currentPage === pageIds.files) {
-            if (backend.searchActive) {
-                if (!backend.searchSettled) {
-                    if (backend.searchSource === "index")
+            if (appBackend.searchActive) {
+                if (!appBackend.searchSettled) {
+                    if (appBackend.searchSource === "index")
                         return ""
                     return qsTr("已扫 %1 条，命中 %2 条")
-                            .arg(backend.searchScanned)
-                            .arg(backend.searchHits)
+                            .arg(appBackend.searchScanned)
+                            .arg(appBackend.searchHits)
                 }
-                return qsTr("命中 %1 条").arg(backend.searchHits)
+                return qsTr("命中 %1 条").arg(appBackend.searchHits)
             }
-            if (backend.filesLoading)
+            if (appBackend.filesLoading)
                 return ""
             // 有筛选时底栏报的是「看得见的条目数」，和列表一致
-            const shown = backend.filteredFiles !== undefined
-                        ? backend.filteredFiles.length : backend.files.length
-            if (backend.filesRefreshing)
+            const visibleFiles = appBackend.filteredFiles !== undefined
+                               ? appBackend.filteredFiles : appBackend.files
+            const shown = Array.from(visibleFiles).length
+            if (appBackend.filesRefreshing)
                 return qsTr("共 %1 项 · 正在刷新…").arg(shown)
             return qsTr("共 %1 项").arg(shown)
         }
         if (root.currentPage === pageIds.shares) {
-            if (backend.sharesLoading)
+            if (appBackend.sharesLoading)
                 return qsTr("正在读取…")
-            return qsTr("共 %1 条").arg(backend.shares.length)
+            return qsTr("共 %1 条").arg(Array.from(appBackend.shares).length)
         }
         if (root.currentPage === pageIds.upload || root.currentPage === pageIds.download) {
             const view = root.currentPage === pageIds.upload ? uploadPage : downloadPage
@@ -1082,7 +1083,7 @@ ApplicationWindow {
         if (root.currentPage === pageIds.cloudDownload) {
             if (cloudDownloadPage.tasksLoading)
                 return qsTr("正在读取…")
-            const count = backend.tasks.length
+            const count = Array.from(appBackend.tasks).length
             const active = cloudDownloadPage.activeCount
             if (active > 0) {
                 return qsTr("共 %1 条，%2 条进行中")
@@ -1092,23 +1093,23 @@ ApplicationWindow {
             return qsTr("共 %1 条").arg(count)
         }
         if (root.currentPage === pageIds.trash) {
-            if (backend.trashLoading
-                    || (!backend.trashLoaded && backend.trashError.length === 0))
+            if (appBackend.trashLoading
+                    || (!appBackend.trashLoaded && appBackend.trashError === ""))
                 return qsTr("正在读取…")
-            if (!backend.trashLoaded && backend.trashError.length > 0)
+            if (!appBackend.trashLoaded && appBackend.trashError !== "")
                 return qsTr("读取失败")
-            return qsTr("共 %1 项").arg(backend.trashFiles.length)
+            return qsTr("共 %1 项").arg(Array.from(appBackend.trashFiles).length)
         }
         if (pageIds.libraryPages.indexOf(root.currentPage) >= 0) {
-            if (backend.libraryLoading)
+            if (appBackend.libraryLoading)
                 return qsTr("正在读取…")
-            if (backend.libraryError.length > 0)
+            if (appBackend.libraryError !== "")
                 return qsTr("读取失败")
-            if (backend.libraryKind === "recent-saved" && root.currentPage === pageIds.recentSaved
-                    || backend.libraryKind === "playback-history"
+            if (appBackend.libraryKind === "recent-saved" && root.currentPage === pageIds.recentSaved
+                    || appBackend.libraryKind === "playback-history"
                        && root.currentPage === pageIds.playbackHistory
-                    || backend.libraryKind === "starred" && root.currentPage === pageIds.starred) {
-                return qsTr("共 %1 项").arg(backend.libraryRows.length)
+                    || appBackend.libraryKind === "starred" && root.currentPage === pageIds.starred) {
+                return qsTr("共 %1 项").arg(Array.from(appBackend.libraryRows).length)
             }
             return ""
         }

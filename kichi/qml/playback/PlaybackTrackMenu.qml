@@ -42,7 +42,7 @@ PlaybackPopover {
     }
 
     function selectedRowIndex() {
-        for (var i = 0; i < menu.rows.length; ++i) {
+        for (let i = 0; i < menu.rows.length; ++i) {
             if (menu.rows[i].selected === true)
                 return i
         }
@@ -53,7 +53,7 @@ PlaybackPopover {
         var list = []
         var tracks = menu.backend ? menu.backend.embedTracks() : []
         var anySelected = false
-        for (var i = 0; i < tracks.length; ++i) {
+        for (let i = 0; i < tracks.length; ++i) {
             if (tracks[i].kind !== menu.kind)
                 continue
             list.push({

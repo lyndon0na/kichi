@@ -5,7 +5,7 @@ import QtQuick
 // 不把父行从 ListModel 里搬走：原父行仍占自己的位置，离开子文件范围后
 // 这层自然隐藏。数据仍由页面传入，进度通过 transferLive 单独刷新。
 Item {
-    id: sticky
+    id: stickyRow
 
     property var rowData: null
     property var live: ({})
@@ -27,9 +27,9 @@ Item {
     height: implicitHeight
 
     function value(field, fallback) {
-        if (sticky.rowData === null || sticky.rowData === undefined)
+        if (stickyRow.rowData === null || stickyRow.rowData === undefined)
             return fallback
-        var result = sticky.rowData[field]
+        var result = stickyRow.rowData[field]
         return result === undefined || result === null ? fallback : result
     }
 
@@ -37,47 +37,47 @@ Item {
 
     // 吸附层盖在 ListView 上方，滚轮落在父行上时仍交给下面的列表。
     WheelHandler {
-        target: sticky.wheelTarget
+        target: stickyRow.wheelTarget
         property: "contentY"
         orientation: Qt.Vertical
     }
 
     TransferMainRow {
         anchors.fill: parent
-        key: sticky.value("key", "")
-        name: sticky.value("name", "")
-        sourceId: sticky.value("sourceId", "")
-        direction: sticky.value("direction", "download")
-        phase: sticky.value("phase", "")
-        stateText: sticky.value("stateText", "")
-        running: sticky.value("running", false)
-        progress: sticky.value("progress", 0)
-        progressText: sticky.value("progressText", "")
-        sizeText: sticky.value("sizeText", "")
-        detail: sticky.value("detail", "")
-        path: sticky.value("path", "")
-        folder: sticky.value("folder", true)
-        childCount: sticky.value("childCount", 0)
-        failedCount: sticky.value("failedCount", 0)
-        failedDirs: sticky.value("failedDirs", 0)
+        key: stickyRow.value("key", "")
+        name: stickyRow.value("name", "")
+        sourceId: stickyRow.value("sourceId", "")
+        direction: stickyRow.value("direction", "download")
+        phase: stickyRow.value("phase", "")
+        stateText: stickyRow.value("stateText", "")
+        running: stickyRow.value("running", false)
+        progress: stickyRow.value("progress", 0)
+        progressText: stickyRow.value("progressText", "")
+        sizeText: stickyRow.value("sizeText", "")
+        detail: stickyRow.value("detail", "")
+        path: stickyRow.value("path", "")
+        folder: stickyRow.value("folder", true)
+        childCount: stickyRow.value("childCount", 0)
+        failedCount: stickyRow.value("failedCount", 0)
+        failedDirs: stickyRow.value("failedDirs", 0)
         depth: 0
         rowKind: "folder"
         parentKey: ""
-        expandable: sticky.value("expandable", true)
+        expandable: stickyRow.value("expandable", true)
         expanded: true
         sticky: true
-        live: sticky.live
-        showSize: sticky.showSize
-        showRate: sticky.showRate
-        flash: sticky.flash
-        onToggleRequested: function(key) { sticky.toggleRequested(key) }
-        onPauseRequested: function(key) { sticky.pauseRequested(key) }
-        onResumeRequested: function(key) { sticky.resumeRequested(key) }
-        onCancelRequested: function(key) { sticky.cancelRequested(key) }
-        onRetryRequested: function(key) { sticky.retryRequested(key) }
-        onRevealRequested: function(key) { sticky.revealRequested(key) }
+        live: stickyRow.live
+        showSize: stickyRow.showSize
+        showRate: stickyRow.showRate
+        flash: stickyRow.flash
+        onToggleRequested: function(key) { stickyRow.toggleRequested(key) }
+        onPauseRequested: function(key) { stickyRow.pauseRequested(key) }
+        onResumeRequested: function(key) { stickyRow.resumeRequested(key) }
+        onCancelRequested: function(key) { stickyRow.cancelRequested(key) }
+        onRetryRequested: function(key) { stickyRow.retryRequested(key) }
+        onRevealRequested: function(key) { stickyRow.revealRequested(key) }
         onContextRequested: function(key, position) {
-            sticky.contextRequested(key, position)
+            stickyRow.contextRequested(key, position)
         }
     }
 }

@@ -568,11 +568,11 @@ Window {
         var left = seekSlider.mapToItem(surface, seekSlider.leftPadding, 0).x
         var nearest = -1
         var best = 6
-        for (var i = 0; i < chapters.length; ++i) {
-            var time = chapters[i].time
+        for (let i = 0; i < chapters.length; ++i) {
+            const time = chapters[i].time
             if (time <= 0.5 || time >= duration)
                 continue
-            var distance = Math.abs(left + time / duration * usable - x)
+            const distance = Math.abs(left + time / duration * usable - x)
             if (distance <= 6 && distance < best) {
                 best = distance
                 nearest = i
@@ -723,7 +723,7 @@ Window {
             width: Math.min(parent.width - 64, 560)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            visible: video.error.length > 0
+            visible: video.error !== ""
             text: video.error
             textFormat: Text.PlainText
             color: "white"
@@ -799,7 +799,7 @@ Window {
             anchors.fill: parent
             cornerRadius: 0
             visible: win.playing && win.showBuffering && !win.queueAdvancing
-                     && video.error.length === 0
+                     && video.error === ""
             cancellable: false
             label: qsTr("正在缓冲…")
         }
@@ -853,7 +853,7 @@ Window {
                 // 当前显示色彩目标（调试用）：拖到不同 output 时可确认是否跟着变。
                 Label {
                     objectName: "playbackWindowColorInfo"
-                    visible: win.chromeVisible && video.colorInfo.length > 0
+                    visible: win.chromeVisible && video.colorInfo !== ""
                     text: video.colorInfo
                     color: "white"
                     opacity: 0.55

@@ -37,7 +37,7 @@ Item {
         parent: Overlay.overlay
         anchors.centerIn: Overlay.overlay
         width: formWidth + leftPadding + rightPadding
-        spacing: theme.gapMd
+        spacing: dialog.theme.gapMd
 
         // 当前请求对应的条目 id；异步结果回来时只认这一个
         property string lookupId: ""

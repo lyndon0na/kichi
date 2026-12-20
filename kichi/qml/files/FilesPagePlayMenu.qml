@@ -16,7 +16,7 @@ import "../components"
 // 所以这里把父项固定成窗口的 overlay：它铺满窗口、原点就在窗口左上角，
 // 于是「窗口坐标」和「相对父项坐标」变成同一个东西，锚点怎么算都不会偏。
 Menu {
-    id: menu
+    id: qualityMenu
 
     parent: Overlay.overlay
 
@@ -35,7 +35,7 @@ Menu {
     // 注意 padding 会叠加：Menu 自身的上下 padding 也要一起收，否则菜单上下各留一大块空白。
     // 字号取 FontMetrics：跟应用默认字体走，不写死像素（Label 的 font 要等窗格建好才有值）
     readonly property FontMetrics metrics: FontMetrics {
-        font: menu.font
+        font: qualityMenu.font
     }
     padding: 2
 
@@ -48,12 +48,12 @@ Menu {
     }
 
     // 用户点菜单外面关掉时，把后端的档位一起清掉（避免残留的直链）
-    onClosed: menu.backend ? menu.backend.cancelPlay() : undefined
+    onClosed: qualityMenu.backend ? qualityMenu.backend.cancelPlay() : undefined
 
     // 标题行：只说「这是干什么用的」，不显示文件名（文件名列表里本来就有，
     // 长文件名还会把菜单撑变形）。Menu 自身只设 contentItem，不用老 Qt 版本没有的属性
     MenuItem {
-        height: Math.max(24, menu.metrics.height + 10)
+        height: Math.max(24, qualityMenu.metrics.height + 10)
         topPadding: 0
         bottomPadding: 0
         contentItem: ElidedLabel {
@@ -63,7 +63,7 @@ Menu {
             bottomPadding: 0
             text: qsTr("选择清晰度")
             elide: Text.ElideRight
-            color: menu.palette.placeholderText
+            color: qualityMenu.palette.placeholderText
             verticalAlignment: Text.AlignVCenter
         }
         enabled: false
@@ -75,12 +75,12 @@ Menu {
         bottomPadding: 0
         contentItem: Rectangle {
             implicitHeight: 1
-            color: menu.palette.mid
+            color: qualityMenu.palette.mid
         }
     }
 
     Repeater {
-        model: menu.backend ? menu.backend.playMenu : []
+        model: qualityMenu.backend ? qualityMenu.backend.playMenu : []
 
         // 行高在 delegate 里自己算：静态检查对这里的跨层派生属性会报 not found
         delegate: MenuItem {
@@ -89,23 +89,23 @@ Menu {
             bottomPadding: 0
             text: modelData.label
                   + (modelData.original ? qsTr(" · 原文件") : "")
-            onClicked: menu.backend.playSelected(index)
+            onClicked: qualityMenu.backend.playSelected(index)
         }
     }
 
     // playMenu 一有内容就弹（内容是固定的四项，随时可以弹）
     Connections {
-        target: menu.backend
+        target: qualityMenu.backend
 
         function onChanged() {
             // 后端清空了菜单（选中开播 / 出错 / 登出），界面上的菜单也要收起
-            if (!menu.backend || menu.backend.playMenu.length === 0) {
-                if (menu.visible)
-                    menu.close()
+            if (!qualityMenu.backend || qualityMenu.backend.playMenu.length === 0) {
+                if (qualityMenu.visible)
+                    qualityMenu.close()
                 return
             }
-            if (!menu.visible)
-                menu.openAt(menu.anchorPoint)
+            if (!qualityMenu.visible)
+                qualityMenu.openAt(qualityMenu.anchorPoint)
         }
     }
 }

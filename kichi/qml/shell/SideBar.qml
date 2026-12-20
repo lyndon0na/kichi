@@ -406,7 +406,7 @@ Rectangle {
     function unfinishedTaskCount() {
         var tasks = bar.backend && bar.backend.tasks ? bar.backend.tasks : []
         var count = 0
-        for (var i = 0; i < tasks.length; ++i) {
+        for (let i = 0; i < tasks.length; ++i) {
             if (tasks[i] && tasks[i].settled !== true)
                 count += 1
         }

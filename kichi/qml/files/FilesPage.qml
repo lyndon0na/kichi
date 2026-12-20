@@ -23,7 +23,7 @@ Item {
     property bool playMenuEnabled: true
     // 多选状态（纯逻辑在 FileSelection.qml）
     FileSelection {
-        id: selection
+        id: fileSelection
         objectName: "fileSelection"
     }
 
@@ -36,7 +36,7 @@ Item {
 
         objectName: "fileInternalDrag"
         backend: page.backend
-        selection: selection
+        selection: fileSelection
         entries: page.displayEntries
         dragPreview: previewCard
         currentDirId: page.backend && page.backend.currentDirId
@@ -184,9 +184,9 @@ Item {
     FilePageInteraction {
         id: interaction
         backend: page.backend
-        selection: selection
+        selection: fileSelection
         fileList: page.activeFileView
-        menu: menu
+        menu: filesMenu
         flashTimer: createdFlashTimer
         entries: page.displayEntries
         searching: page.showingSearchEntries
@@ -207,7 +207,7 @@ Item {
     // 列表密度（行高 / 字号 / 图标 / 列宽）都在 FileListDensity 里，
     // 表头、行、搜索结果共用同一份数值
     FileListDensity {
-        id: density
+        id: listDensity
         objectName: "fileListDensity"
     }
 
@@ -232,7 +232,7 @@ Item {
 
     // 页面尺寸常量（滚动条悬浮宽度 10px，见 KScrollBar）
     UiMetrics {
-        id: metrics
+        id: uiMetrics
     }
 
     readonly property alias gridSideMargin: fileGrid.sideMargin
@@ -261,7 +261,7 @@ Item {
 
     // 标题行的「＋ 新建文件夹」调这里：弹窗和菜单都在本页（FilesPageMenu）
     function beginNewFolder() {
-        menu.openNewFolder()
+        filesMenu.openNewFolder()
     }
 
     // 标题行的刷新按钮（main.qml）调这里：先记滚动位置，回来不跳顶部
@@ -442,14 +442,14 @@ Item {
         // 乐观移除 / 回滚期间保留选择，失败恢复后才能仍然指向原来的条目；
         // 操作成功由 handleFileActionDone 清掉移走 / 回收站的选择。
         if (page.backend)
-            selection.pruneExcept(page.displayEntries, page.backend.fileActionIds)
+            fileSelection.pruneExcept(page.displayEntries, page.backend.fileActionIds)
         Qt.callLater(interaction.tryRevealPending)
     }
 
     ColumnLayout {
         anchors.fill: parent
         // 与传输 / 离线 / 设置页同一个上边距：换页时内容不在纵向上跳一下
-        anchors.topMargin: metrics.pageMargin
+        anchors.topMargin: uiMetrics.pageMargin
         spacing: 8
 
         SearchStatusBar {
@@ -483,13 +483,13 @@ Item {
                     visible: !page.gridMode
                     Layout.fillWidth: true
                     backend: page.backend
-                    thumbnailSlotWidth: density.thumbnailSlotWidth
-                    sizeColumnWidth: density.sizeColumnWidth
-                    modifiedColumnWidth: density.modifiedColumnWidth
-                    contentPadding: density.rowPadding
-                    columnSpacing: density.columnSpacing
-                    headerRowHeight: density.headerRowHeight
-                    headerPixelSize: density.metaPixelSize
+                    thumbnailSlotWidth: listDensity.thumbnailSlotWidth
+                    sizeColumnWidth: listDensity.sizeColumnWidth
+                    modifiedColumnWidth: listDensity.modifiedColumnWidth
+                    contentPadding: listDensity.rowPadding
+                    columnSpacing: listDensity.columnSpacing
+                    headerRowHeight: listDensity.headerRowHeight
+                    headerPixelSize: listDensity.metaPixelSize
                 }
 
                 Item {
@@ -548,7 +548,7 @@ Item {
                                 if (fileList.indexAt(viewport.x,
                                                      viewport.y + fileList.contentY) >= 0)
                                     return
-                                menu.openBlankAt(fileList.mapToItem(
+                                filesMenu.openBlankAt(fileList.mapToItem(
                                                      null, viewport.x, viewport.y))
                             }
                         }
@@ -559,18 +559,18 @@ Item {
                             backend: page.backend
                             internalDrag: page.internalDrag
                             rowIndex: index
-                            thumbnailSlotWidth: density.thumbnailSlotWidth
-                            thumbnailSlotHeight: density.thumbnailSlotHeight
-                            sizeColumnWidth: density.sizeColumnWidth
-                            modifiedColumnWidth: density.modifiedColumnWidth
-                            columnSpacing: density.columnSpacing
-                            contentPadding: density.rowPadding
-                            rowHeight: density.rowHeight
-                            textPixelSize: density.namePixelSize
-                            metaPixelSize: density.metaPixelSize
-                            iconPixelSize: density.iconPixelSize
-                            videoBadgeSize: density.listVideoBadgeSize
-                            videoBadgeMargin: density.listVideoBadgeMargin
+                            thumbnailSlotWidth: listDensity.thumbnailSlotWidth
+                            thumbnailSlotHeight: listDensity.thumbnailSlotHeight
+                            sizeColumnWidth: listDensity.sizeColumnWidth
+                            modifiedColumnWidth: listDensity.modifiedColumnWidth
+                            columnSpacing: listDensity.columnSpacing
+                            contentPadding: listDensity.rowPadding
+                            rowHeight: listDensity.rowHeight
+                            textPixelSize: listDensity.namePixelSize
+                            metaPixelSize: listDensity.metaPixelSize
+                            iconPixelSize: listDensity.iconPixelSize
+                            videoBadgeSize: listDensity.listVideoBadgeSize
+                            videoBadgeMargin: listDensity.listVideoBadgeMargin
                             playLoading: page.isEntryPlayLoading(entry.id)
                             playing: page.isEntryPlaying(entry.id)
                             createdFlash: !!entry
@@ -583,13 +583,13 @@ Item {
                                              && !!entry.folderId
                                              && entry.inTrash !== true
                             // 选中态按 id 判断：刷新 / 排序后仍指向同一条目
-                            highlighted: !!entry && selection.isSelected(entry.id)
+                            highlighted: !!entry && fileSelection.isSelected(entry.id)
                             // 单击：把修饰键交给 FileSelection 处理（Ctrl 切换 / Shift 区间）
                             onSelectRequested: function (modifiers, index) {
                                 const entries = page.displayEntries
                                 if (index < 0 || index >= entries.length)
                                     return
-                                selection.click(entries[index].id, index, modifiers, entries)
+                                fileSelection.click(entries[index].id, index, modifiers, entries)
                             }
                             // 双击文件夹：交给页面先记滚动位置再进目录
                             onFolderOpenRequested: function (id) {
@@ -612,11 +612,11 @@ Item {
                             // FileRow 给的是行内坐标：换算成窗口坐标再交给右键菜单。
                             // 右键未选中的行时先收窄成这一条（文件管理器的惯例）
                             onContextMenu: function (point) {
-                                selection.ensureSelected(entry)
+                                fileSelection.ensureSelected(entry)
                                 fileList.forceActiveFocus()
                                 var windowPoint = row.mapToItem(null, point.x, point.y)
-                                menu.openContext(entry, windowPoint, selection.idList(),
-                                                 page.searching)
+                                filesMenu.openContext(entry, windowPoint, fileSelection.idList(),
+                                                      page.searching)
                             }
                         }
                     }
@@ -624,7 +624,7 @@ Item {
                     ScrollFirstClickArea {
                         id: fileListFirstClick
                         view: fileList
-                        scrollBarSlot: metrics.scrollBarSlot
+                        scrollBarSlot: uiMetrics.scrollBarSlot
 
                         onClickedAt: function (index, modifiers, position) {
                             const item = fileList.itemAtIndex(index)
@@ -645,8 +645,8 @@ Item {
                 anchors.fill: parent
                 visible: page.gridMode
                 model: page.fileRows
-                density: density
-                metrics: metrics
+                density: listDensity
+                metrics: uiMetrics
                 reserveDetail: true
                 viewObjectName: "fileGrid"
 
@@ -661,7 +661,7 @@ Item {
                 onBlankContextMenuRequested: function (point) {
                     if (!page.backend || page.showingSearchEntries)
                         return
-                    menu.openBlankAt(fileGrid.mapToItem(null, point.x, point.y))
+                    filesMenu.openBlankAt(fileGrid.mapToItem(null, point.x, point.y))
                 }
 
                 delegate: Component {
@@ -673,24 +673,24 @@ Item {
                         backend: page.backend
                         internalDrag: page.internalDrag
                         rowIndex: index
-                        contentPadding: density.gridCardPadding
-                        cardSpacing: density.gridCardSpacing
-                        nameLineHeight: density.gridNameLineHeight
-                        nameBlockHeight: density.gridNameBlockHeight
-                        thumbnailRadius: density.gridThumbnailRadius(width)
-                        thumbnailDecodeWidth: density.gridThumbnailDecodeWidth
-                        thumbnailDecodeHeight: density.gridThumbnailDecodeHeight
-                        textPixelSize: density.namePixelSize
-                        detailPixelSize: density.metaPixelSize
-                        detailLineHeight: density.gridDetailLineHeight
-                        iconPixelSize: density.gridIconPixelSize
-                        videoBadgeSize: density.gridVideoBadgeSize
-                        videoBadgeMargin: density.gridVideoBadgeMargin
+                        contentPadding: listDensity.gridCardPadding
+                        cardSpacing: listDensity.gridCardSpacing
+                        nameLineHeight: listDensity.gridNameLineHeight
+                        nameBlockHeight: listDensity.gridNameBlockHeight
+                        thumbnailRadius: listDensity.gridThumbnailRadius(width)
+                        thumbnailDecodeWidth: listDensity.gridThumbnailDecodeWidth
+                        thumbnailDecodeHeight: listDensity.gridThumbnailDecodeHeight
+                        textPixelSize: listDensity.namePixelSize
+                        detailPixelSize: listDensity.metaPixelSize
+                        detailLineHeight: listDensity.gridDetailLineHeight
+                        iconPixelSize: listDensity.gridIconPixelSize
+                        videoBadgeSize: listDensity.gridVideoBadgeSize
+                        videoBadgeMargin: listDensity.gridVideoBadgeMargin
                         playLoading: page.isEntryPlayLoading(entry.id)
                         playing: page.isEntryPlaying(entry.id)
                         // 搜索结果与目录共用网格卡片；资料库 / 回收站不经过这里。
                         previewImages: true
-                        selected: !!entry && selection.isSelected(entry.id)
+                        selected: !!entry && fileSelection.isSelected(entry.id)
                         createdFlash: !!entry
                                       && entry.id === interaction.createdFlashId
                         detailText: page.gridDetailText(entry)
@@ -703,8 +703,8 @@ Item {
                             if (itemIndex < 0 || itemIndex >= entries.length)
                                 return
                             fileGrid.currentIndex = itemIndex
-                            selection.click(entries[itemIndex].id, itemIndex,
-                                            modifiers, entries)
+                            fileSelection.click(entries[itemIndex].id, itemIndex,
+                                                modifiers, entries)
                         }
                         onFolderOpenRequested: function (id) {
                             page.openEntryFolder(id)
@@ -722,12 +722,12 @@ Item {
                             page.openImagePreview(id)
                         }
                         onContextMenu: function (point) {
-                            selection.ensureSelected(entry)
+                            fileSelection.ensureSelected(entry)
                             fileGrid.forceActiveFocus()
                             var windowPoint = gridItem.mapToItem(
                                 null, point.x, point.y)
-                            menu.openContext(entry, windowPoint, selection.idList(),
-                                             page.searching)
+                            filesMenu.openContext(entry, windowPoint, fileSelection.idList(),
+                                                  page.searching)
                         }
                     }
                 }
@@ -737,12 +737,12 @@ Item {
                 anchors.fill: parent
                 visible: page.showLoadingSkeleton
                 gridMode: page.gridMode
-                density: density
-                metrics: metrics
+                density: listDensity
+                metrics: uiMetrics
                 gridView: page.gridMode ? fileGrid : null
-                listTopInset: page.gridMode ? 0 : density.headerRowHeight + 4
-                trailingColumnWidths: [density.sizeColumnWidth,
-                                       density.modifiedColumnWidth]
+                listTopInset: page.gridMode ? 0 : listDensity.headerRowHeight + 4
+                trailingColumnWidths: [listDensity.sizeColumnWidth,
+                                       listDensity.modifiedColumnWidth]
             }
 
             // 居中对齐到列表区域：表头在时提示落在列表中间，不会压在表头上
@@ -867,7 +867,7 @@ Item {
 
     // —— 右键菜单与写操作弹窗（内容在 FilesPageMenu.qml / FileActionDialogs.qml）——
     FilesPageMenu {
-        id: menu
+        id: filesMenu
         anchors.fill: parent
         backend: page.backend
         onPlayRequested: function (anchor) {

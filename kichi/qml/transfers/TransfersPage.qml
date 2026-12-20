@@ -63,8 +63,8 @@ Item {
     readonly property int pausedCount: {
         var source = backend ? backend.transfers || [] : []
         var count = 0
-        for (var i = 0; i < source.length; i++) {
-            var item = source[i]
+        for (let i = 0; i < source.length; i++) {
+            const item = source[i]
             if (item.folder !== undefined && item.state === "paused"
                     && page.matchesDirection(item))
                 count += 1
@@ -171,7 +171,7 @@ Item {
     readonly property var liveByKey: {
         var map = {}
         var list = page.active && page.backend ? page.backend.transferLive : []
-        for (var i = 0; i < list.length; i++)
+        for (let i = 0; i < list.length; i++)
             map[list[i].key] = list[i]
         return map
     }
@@ -198,7 +198,7 @@ Item {
 
     function sourceFolder(key) {
         var source = page.backend ? page.backend.transfers || [] : []
-        for (var i = 0; i < source.length; i++) {
+        for (let i = 0; i < source.length; i++) {
             if (source[i].key === key && page.matchesDirection(source[i])
                     && page.isExpandable(source[i]))
                 return source[i]
@@ -210,7 +210,7 @@ Item {
         if (!list)
             return -1
         var currentIndex = -1
-        for (var row = 0; row < rows.count; row++) {
+        for (let row = 0; row < rows.count; row++) {
             if (rows.get(row).key === key && rows.get(row).rowKind === "folder") {
                 currentIndex = row
                 break
@@ -226,7 +226,7 @@ Item {
         if (!list || screenY < 0)
             return
         var currentIndex = -1
-        for (var row = 0; row < rows.count; row++) {
+        for (let row = 0; row < rows.count; row++) {
             if (rows.get(row).key === key && rows.get(row).rowKind === "folder") {
                 currentIndex = row
                 break
@@ -249,8 +249,8 @@ Item {
         if (!page.backend || page.sourceFolder(key) === null)
             return
         if (page.expandedKey === key) {
-            var parentIndex = page.expandedIndex
-            var restoreParent = page.stickyVisible
+            const parentIndex = page.expandedIndex
+            const restoreParent = page.stickyVisible
             if (restoreParent)
                 page.positionExpandedParent(parentIndex)
             page.expandedKey = ""
@@ -367,7 +367,7 @@ Item {
                 || !page.backend.transferDetailActive)
             return
         var children = page.backend.transferDetail || []
-        for (var child = 0; child < children.length; child++) {
+        for (let child = 0; child < children.length; child++) {
             if (page.matchesDirection(children[child]))
                 wanted.push(page.normalizeChild(children[child]))
         }
@@ -384,8 +384,8 @@ Item {
 
         var wanted = []
         var completed = []
-        for (var i = 0; i < source.length; i++) {
-            var item = source[i]
+        for (let i = 0; i < source.length; i++) {
+            const item = source[i]
             if (!page.matchesDirection(item))
                 continue
             if (item.state === "done")
@@ -401,7 +401,7 @@ Item {
         if (completed.length > 1) {
             wanted.push(page.normalizeGroup(completed.length - 1))
             if (page.completedExpanded) {
-                for (var older = 1; older < completed.length; older++)
+                for (let older = 1; older < completed.length; older++)
                     page.appendParent(wanted, completed[older])
             }
         }
@@ -425,30 +425,30 @@ Item {
         }
         var wanted = page.wantedRows()
         var wantedKeys = {}
-        for (var i = 0; i < wanted.length; i++)
+        for (let i = 0; i < wanted.length; i++)
             wantedKeys[wanted[i].modelKey] = true
 
-        for (var stale = rows.count - 1; stale >= 0; stale--) {
+        for (let stale = rows.count - 1; stale >= 0; stale--) {
             if (wantedKeys[rows.get(stale).modelKey] === undefined)
                 rows.remove(stale)
         }
 
         var present = {}
-        for (var p = 0; p < rows.count; p++)
+        for (let p = 0; p < rows.count; p++)
             present[rows.get(p).modelKey] = true
-        for (var add = 0; add < wanted.length; add++) {
+        for (let add = 0; add < wanted.length; add++) {
             if (present[wanted[add].modelKey] === undefined) {
                 rows.append(wanted[add])
                 present[wanted[add].modelKey] = true
             }
         }
 
-        for (var target = wanted.length - 1; target >= 0 && target < rows.count; target--) {
-            var modelKey = wanted[target].modelKey
+        for (let target = wanted.length - 1; target >= 0 && target < rows.count; target--) {
+            const modelKey = wanted[target].modelKey
             if (rows.get(target).modelKey === modelKey)
                 continue
-            var from = -1
-            for (var scan = target - 1; scan >= 0; scan--) {
+            let from = -1
+            for (let scan = target - 1; scan >= 0; scan--) {
                 if (rows.get(scan).modelKey === modelKey) {
                     from = scan
                     break
@@ -461,10 +461,10 @@ Item {
         while (rows.count > wanted.length)
             rows.remove(rows.count - 1)
 
-        for (var at = 0; at < wanted.length && at < rows.count; at++) {
-            var next = wanted[at]
-            var current = rows.get(at)
-            for (var field in next) {
+        for (let at = 0; at < wanted.length && at < rows.count; at++) {
+            const next = wanted[at]
+            const current = rows.get(at)
+            for (let field in next) {
                 if (current[field] !== next[field])
                     rows.setProperty(at, field, next[field])
             }
@@ -472,12 +472,12 @@ Item {
 
         var stickyIndex = -1
         var stickyChildren = 0
-        for (var find = 0; find < wanted.length; find++) {
+        for (let find = 0; find < wanted.length; find++) {
             if (wanted[find].key !== page.expandedKey
                     || wanted[find].rowKind !== "folder")
                 continue
             stickyIndex = find
-            for (var child = find + 1;
+            for (let child = find + 1;
                  child < wanted.length && wanted[child].rowKind === "child";
                  child++)
                 stickyChildren += 1
@@ -501,7 +501,7 @@ Item {
         page.syncRows()
 
         var fallback = -1
-        for (var i = 0; i < rows.count; i++) {
+        for (let i = 0; i < rows.count; i++) {
             if (rows.get(i).sourceId !== page.focusSourceId)
                 continue
             if (fallback < 0)
@@ -522,8 +522,8 @@ Item {
     }
 
     function rowDataForKey(key) {
-        for (var i = 0; i < rows.count; i++) {
-            var item = rows.get(i)
+        for (let i = 0; i < rows.count; i++) {
+            const item = rows.get(i)
             if (item.key === key)
                 return item
         }
