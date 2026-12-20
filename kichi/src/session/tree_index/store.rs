@@ -18,8 +18,8 @@ use rusqlite::{params, Connection};
 /// 纯追加表不提升版本：新旧的 kichi 二进制共用同一账号库时，互相不会把对方的库
 /// 当成「未知版本」删掉重扫。
 ///
-/// 3：全量建库开始记录服务端 `sync_time` 游标，旧库没有基线，升级后重建一次。
-pub(super) const SCHEMA_VERSION: i64 = 3;
+/// 4：记录图片 / 视频标记，目录缩略图无需逐条回网络就能找到候选封面。
+pub(super) const SCHEMA_VERSION: i64 = 4;
 
 const SCHEMA: &str = "
 CREATE TABLE nodes (
@@ -37,7 +37,8 @@ CREATE TABLE nodes (
   deleted_at INTEGER,
   duration REAL,
   width INTEGER,
-  height INTEGER
+  height INTEGER,
+  visual INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX nodes_parent ON nodes(parent_id);
 CREATE INDEX nodes_name ON nodes(norm_name);

@@ -182,6 +182,56 @@ fn rename_updates_the_normalized_name() {
 }
 
 #[test]
+fn rename_refreshes_whether_a_file_can_cover_a_folder() {
+    with_store(|store| {
+        store
+            .with_conn(|conn| put_listing(conn, "", &[file("a", "notes.txt", "")], true, 100))
+            .expect("写入");
+        store
+            .with_conn(|conn| {
+                apply_change(
+                    conn,
+                    Change::Rename {
+                        id: "a",
+                        name: "cover.jpg",
+                    },
+                    500,
+                )
+            })
+            .expect("改名为图片");
+        let visual: i64 = store
+            .with_conn(|conn| {
+                conn.query_row("SELECT visual FROM nodes WHERE id = 'a'", [], |row| {
+                    row.get(0)
+                })
+            })
+            .expect("读视觉媒体标记");
+        assert_eq!(visual, 1);
+
+        store
+            .with_conn(|conn| {
+                apply_change(
+                    conn,
+                    Change::Rename {
+                        id: "a",
+                        name: "notes.txt",
+                    },
+                    600,
+                )
+            })
+            .expect("改回文本");
+        let visual: i64 = store
+            .with_conn(|conn| {
+                conn.query_row("SELECT visual FROM nodes WHERE id = 'a'", [], |row| {
+                    row.get(0)
+                })
+            })
+            .expect("读视觉媒体标记");
+        assert_eq!(visual, 0);
+    });
+}
+
+#[test]
 fn move_updates_parent_and_marks_both_dirs() {
     with_store(|store| {
         store

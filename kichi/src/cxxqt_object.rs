@@ -333,6 +333,11 @@ pub mod qobject {
         #[cxx_name = "thumbnailReady"]
         fn thumbnail_ready(self: Pin<&mut Self>, id: QString, path: QString);
 
+        /// 目录预览已落到本地缓存（按卡片从左到右的顺序给出 `file://` URI）。
+        #[qsignal]
+        #[cxx_name = "folderThumbnailsReady"]
+        fn folder_thumbnails_ready(self: Pin<&mut Self>, id: QString, paths: QStringList);
+
         /// 一次文件操作结束：动作、成功与否、给用户看的提示、涉及的目标 id。
         /// QML 用最后一项只处理自己那批条目的完成事件，避免并发写串台。
         #[qsignal]
@@ -500,6 +505,11 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "thumbnailPath"]
         fn thumbnail_path(self: &Self, id: QString) -> QString;
+
+        /// 已缓存的目录预览本地 URI；没有命中时返回空列表。
+        #[qinvokable]
+        #[cxx_name = "folderThumbnailPaths"]
+        fn folder_thumbnail_paths(self: &Self, id: QString) -> QStringList;
 
         #[qinvokable]
         #[cxx_name = "refreshTrash"]
@@ -1516,6 +1526,8 @@ pub struct KichiRust {
     pub(crate) entries: Vec<kichi_core::FileEntry>,
     /// 正在下载的缩略图 id：同一行反复重建时只发一次请求。
     pub(crate) thumbnail_requests: std::collections::HashSet<String>,
+    /// 已确认没有可用封面的目录多久后允许重试。
+    pub(crate) thumbnail_misses: std::collections::HashMap<String, std::time::Instant>,
     /// 缩略图请求代数：退出登录后丢弃旧账号在途结果。
     pub(crate) thumbnail_epoch: u64,
     /// 图片预览：在途 / 失败原因 / 本地 `file://` URI
@@ -1957,6 +1969,7 @@ impl Default for KichiRust {
             breadcrumb_ids,
             entries: Vec::new(),
             thumbnail_requests: std::collections::HashSet::new(),
+            thumbnail_misses: std::collections::HashMap::new(),
             thumbnail_epoch: 0,
             image_preview_loading: false,
             image_preview_error: QString::default(),

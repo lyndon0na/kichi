@@ -1,14 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
-import QtQuick.Effects
 import "../core"
 
-// 文件列表的首列：固定 36×24，不随内容改变列位置。
+// 文件列表与网格共用的缩略图槽。
 //
-// 图片 / 视频加载成功时铺满裁切；文件夹、不支持预览、远程失败、
-// 本地图片解码失败都退回原来的 FileIcon。可播放的视频 / 音频无论有没有
-// 缩略图都保留右下角描边播放角标；真正开播后改为强调色内环，
-// 加载时由 VideoLoadingOverlay 覆盖。
+// 普通媒体铺满圆角卡片；有封面的目录把最多三张 3:2 横图略微错位叠放，
+// 照片下沿插进卡片底部的浅色前盖里。空目录把前盖上移合拢；小尺寸列表槽
+// 仍使用普通文件图标。
 Item {
     id: control
 
@@ -29,12 +27,14 @@ Item {
 
     /// Rust 回传的是 file:// URI，测试里也可以注入其它本地 source。
     property string localUri: ""
+    property var localUris: []
     /// 当前 id 已经请求过：组件在同一次委托生命周期里避免重复发请求。
     property string requestedId: ""
 
-    readonly property bool imageReady: localUri.length > 0 && preview.status === Image.Ready
-    readonly property bool hasFixedDecodeSize: decodeWidth > 0 && decodeHeight > 0
-    // 可播放媒体都带角标，包括没有缩略图的音乐（回退成音乐图标时也显示）
+    readonly property bool isFolder: entry !== null && entry.kind === "folder"
+    readonly property int folderTileLimit: 3
+    readonly property bool showFolderSurface: isFolder && width >= 96 && height >= 64
+    readonly property bool imageReady: isFolder ? showFolderSurface : tile0.ready
     readonly property bool showVideoBadge: entry !== null
                                             && entry.playable === true
                                             && !loading
@@ -46,27 +46,156 @@ Item {
     implicitHeight: 24
 
     readonly property KTheme theme: KTheme { parent: control }
+    readonly property color folderCoverColor: Qt.tint(
+        theme.surfaceRaised,
+        Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16))
+    readonly property color folderPhotoBackdrop: theme.surfaceRaised
+    readonly property color folderPhotoOutline: theme.hairline
+
+    readonly property bool folderHasMedia: isFolder && localUris.length > 0
+    readonly property int folderCoverTop: Math.round(
+        height * (folderHasMedia ? 0.78 : 0.26))
+    readonly property int folderCoverTabRise: Math.max(4, Math.round(height * 0.04))
+    readonly property int folderCoverTabWidth: Math.round(width * 0.30)
+    readonly property int folderCoverShoulder: Math.round(width * 0.06)
+    readonly property int folderCoverCorner: Math.max(1, radius - 1)
+
+    readonly property real folderPhotoWidth: width * 0.66
+    readonly property real folderPhotoHeight: folderPhotoWidth / 1.5
+    readonly property int folderPhotoTuck: Math.max(4, Math.round(height * 0.055))
+    readonly property real folderPhotoBottom: folderCoverTop + folderPhotoTuck
+    readonly property real folderPhotoTop: folderPhotoBottom - folderPhotoHeight
+    readonly property real folderPhotoBaseX: (width - folderPhotoWidth) / 2
+    readonly property real folderPhotoDx: Math.round(width * 0.032)
+    readonly property real folderPhotoDy: Math.round(height * 0.02)
+    readonly property real folderPhotoAngle: width < 180 ? 4 : 5
+    readonly property int folderPhotoRadius: Math.max(3, Math.round(width * 0.022))
+
+    readonly property int folderPhotoDecodeWidth:
+        decodeWidth > 0 && width > 0
+        ? Math.max(1, Math.round(decodeWidth * folderPhotoWidth / width))
+        : 0
+    readonly property int folderPhotoDecodeHeight:
+        decodeHeight > 0 && width > 0
+        ? Math.max(1, Math.round(decodeHeight * folderPhotoWidth / width))
+        : 0
+
+    function uriAt(index) {
+        if (index === 0 && localUri.length > 0)
+            return localUri
+        if (!localUris || index < 0 || index >= localUris.length)
+            return ""
+        const uri = localUris[index]
+        return uri ? String(uri) : ""
+    }
+
+    function folderPhotoRect(index) {
+        const xOffset = index === 1 ? folderPhotoDx
+                      : index === 2 ? -folderPhotoDx
+                      : 0
+        const yOffset = index === 1 ? -folderPhotoDy
+                      : index === 2 ? -folderPhotoDy * 2
+                      : 0
+        return {
+            x: folderPhotoBaseX + xOffset,
+            y: folderPhotoTop + yOffset,
+            width: folderPhotoWidth,
+            height: folderPhotoHeight
+        }
+    }
+
+    function folderPhotoRotation(index) {
+        if (index === 1)
+            return folderPhotoAngle
+        if (index === 2)
+            return -folderPhotoAngle * 1.2
+        return 0
+    }
+
+    function folderCoverPath() {
+        const top = folderCoverTop - folderCoverTabRise
+        const tabEnd = folderCoverTabWidth
+        const shoulderEnd = tabEnd + folderCoverShoulder
+        const corner = folderCoverCorner
+        return "M 0 " + top
+                + " L " + tabEnd + " " + top
+                + " C " + (tabEnd + folderCoverShoulder * 0.38) + " " + top
+                + " " + (tabEnd + folderCoverShoulder * 0.62) + " "
+                + (top + folderCoverTabRise * 0.46)
+                + " " + shoulderEnd + " " + folderCoverTop
+                + " L " + width + " " + folderCoverTop
+                + " L " + width + " " + (height - corner)
+                + " Q " + width + " " + height + " " + (width - corner)
+                + " " + height
+                + " L " + corner + " " + height
+                + " Q 0 " + height + " 0 " + (height - corner)
+                + " Z"
+    }
+
+    function normalizedUris(paths) {
+        const result = []
+        if (!paths)
+            return result
+        for (let index = 0;
+             index < paths.length && result.length < folderTileLimit;
+             index += 1) {
+            const uri = paths[index] ? String(paths[index]) : ""
+            if (uri.length > 0)
+                result.push(uri)
+        }
+        return result
+    }
+
+    function setUris(paths) {
+        localUris = normalizedUris(paths)
+        localUri = localUris.length > 0 ? localUris[0] : ""
+    }
+
+    function removeUri(uri) {
+        const remaining = []
+        for (let index = 0; index < localUris.length; index += 1) {
+            if (localUris[index] !== uri)
+                remaining.push(localUris[index])
+        }
+        setUris(remaining)
+    }
 
     function clearAndFallback() {
-        localUri = ""
+        setUris([])
     }
 
     function refresh() {
-        localUri = ""
+        setUris([])
         if (!entry || entry.hasThumbnail !== true)
             return
         if (!backend)
             return
+        if (isFolder && !showFolderSurface)
+            return
 
-        if (typeof backend.thumbnailPath === "function") {
-            const cached = backend.thumbnailPath(String(entry.id))
+        const entryId = String(entry.id)
+        const hasFolderBackend = isFolder
+                && typeof backend.folderThumbnailPaths === "function"
+        if (hasFolderBackend) {
+            const cached = backend.folderThumbnailPaths(entryId)
             if (cached && cached.length > 0) {
-                localUri = cached
+                setUris(cached)
                 return
             }
         }
-        var entryId = String(entry.id)
-        if (typeof backend.requestThumbnail === "function" && requestedId !== entryId) {
+
+        if (typeof backend.thumbnailPath === "function") {
+            const cached = backend.thumbnailPath(entryId)
+            if (cached && cached.length > 0) {
+                setUris([cached])
+                if (!hasFolderBackend)
+                    return
+                // 旧单图先占位，但继续请求最多三张目录封面。
+            }
+        }
+
+        if (typeof backend.requestThumbnail === "function"
+                && requestedId !== entryId) {
             requestedId = entryId
             backend.requestThumbnail(entryId)
         }
@@ -74,88 +203,145 @@ Item {
 
     onEntryChanged: refresh()
     onBackendChanged: refresh()
+    onShowFolderSurfaceChanged: refresh()
     Component.onCompleted: refresh()
 
     Connections {
         target: control.backend
-        // 测试和只读占位后端不一定声明缩略图信号；真实 Kichi 后端会声明。
         ignoreUnknownSignals: true
 
         function onThumbnailReady(id, path) {
-            if (control.entry && id === String(control.entry.id))
-                control.localUri = path || ""
+            if (control.entry && id === String(control.entry.id)
+                    && !control.isFolder)
+                control.setUris(path ? [path] : [])
+        }
+
+        function onFolderThumbnailsReady(id, paths) {
+            if (control.entry && id === String(control.entry.id)
+                    && control.isFolder)
+                control.setUris(paths || [])
         }
     }
 
     Rectangle {
         id: frame
+        objectName: "thumbnailFrame"
 
         anchors.fill: parent
         radius: control.radius
-        color: control.localUri.length > 0 ? control.theme.surfaceRaised
-                                           : control.theme.surfaceClear
-        border.width: control.imageReady ? 1 : 0
-        border.color: control.theme.hairline
+        color: control.isFolder
+               || control.localUri.length > 0
+               || control.localUris.length > 0
+               ? control.theme.surfaceRaised
+               : control.theme.surfaceClear
         clip: true
 
-        Image {
-            id: preview
-            objectName: "thumbnailImage"
+        ThumbnailImageTile {
+            id: tile0
+            objectName: "thumbnailTile0"
 
-            anchors.fill: parent
-            source: control.localUri
-            asynchronous: true
-            cache: true
-            mipmap: true
-            fillMode: Image.PreserveAspectCrop
-            sourceSize.width: control.hasFixedDecodeSize
-                               ? control.decodeWidth
-                               : Math.max(1, Math.round(control.width * 2))
-            sourceSize.height: control.hasFixedDecodeSize
-                                ? control.decodeHeight
-                                : Math.max(1, Math.round(control.height * 2))
-            // MultiEffect 读取隐藏的源图，避免原图在圆角遮罩外露出来。
-            visible: false
+            x: control.isFolder ? control.folderPhotoRect(0).x : 0
+            y: control.isFolder ? control.folderPhotoRect(0).y : 0
+            width: control.isFolder ? control.folderPhotoRect(0).width : control.width
+            height: control.isFolder ? control.folderPhotoRect(0).height : control.height
+            rotation: control.isFolder ? control.folderPhotoRotation(0) : 0
+            transformOrigin: Item.Center
+            visible: control.isFolder
+                     ? control.showFolderSurface && control.uriAt(0).length > 0
+                     : control.uriAt(0).length > 0
+            source: control.uriAt(0)
+            cornerRadius: control.isFolder ? control.folderPhotoRadius : control.radius
+            decodeWidth: control.isFolder ? control.folderPhotoDecodeWidth
+                                          : control.decodeWidth
+            decodeHeight: control.isFolder ? control.folderPhotoDecodeHeight
+                                           : control.decodeHeight
+            showBackdrop: control.isFolder && control.showFolderSurface
+            backdropColor: control.folderPhotoBackdrop
+            outlineColor: control.folderPhotoOutline
+            z: control.isFolder ? 3 : 0
 
-            onStatusChanged: {
-                if (status === Image.Error)
-                    control.clearAndFallback()
+            onFailed: function(source) {
+                control.removeUri(source)
             }
         }
 
-        // Rectangle.clip 只能做矩形裁剪；用透明底 + 白色圆角层生成真正的 alpha 遮罩。
-        Item {
-            id: roundedMask
-            objectName: "thumbnailMask"
+        ThumbnailImageTile {
+            id: tile1
+            objectName: "thumbnailTile1"
 
-            anchors.fill: parent
-            visible: false
-            layer.enabled: true
-            // Qt 社区 Rounded Image (Anti Aliasing Fixed) 做法：让遮罩层自身带 MSAA，
-            // 否则 MultiEffect 的 smoothstep 会给圆角留下锯齿。
-            layer.samples: 16
+            x: control.folderPhotoRect(1).x
+            y: control.folderPhotoRect(1).y
+            width: control.folderPhotoRect(1).width
+            height: control.folderPhotoRect(1).height
+            rotation: control.folderPhotoRotation(1)
+            transformOrigin: Item.Center
+            visible: control.showFolderSurface && control.uriAt(1).length > 0
+            source: control.uriAt(1)
+            cornerRadius: control.folderPhotoRadius
+            decodeWidth: control.folderPhotoDecodeWidth
+            decodeHeight: control.folderPhotoDecodeHeight
+            showBackdrop: control.showFolderSurface
+            backdropColor: control.folderPhotoBackdrop
+            outlineColor: control.folderPhotoOutline
+            z: 2
 
-            Rectangle {
-                objectName: "thumbnailMaskShape"
-
-                anchors.fill: parent
-                radius: control.radius
-                color: "white"
+            onFailed: function(source) {
+                control.removeUri(source)
             }
         }
 
-        MultiEffect {
-            id: previewEffect
-            objectName: "thumbnailEffect"
+        ThumbnailImageTile {
+            id: tile2
+            objectName: "thumbnailTile2"
+
+            x: control.folderPhotoRect(2).x
+            y: control.folderPhotoRect(2).y
+            width: control.folderPhotoRect(2).width
+            height: control.folderPhotoRect(2).height
+            rotation: control.folderPhotoRotation(2)
+            transformOrigin: Item.Center
+            visible: control.showFolderSurface && control.uriAt(2).length > 0
+            source: control.uriAt(2)
+            cornerRadius: control.folderPhotoRadius
+            decodeWidth: control.folderPhotoDecodeWidth
+            decodeHeight: control.folderPhotoDecodeHeight
+            showBackdrop: control.showFolderSurface
+            backdropColor: control.folderPhotoBackdrop
+            outlineColor: control.folderPhotoOutline
+            z: 1
+
+            onFailed: function(source) {
+                control.removeUri(source)
+            }
+        }
+
+        Shape {
+            objectName: "folderFrontCover"
 
             anchors.fill: parent
-            source: preview
-            visible: control.imageReady
-            autoPaddingEnabled: false
-            maskEnabled: true
-            maskSource: roundedMask
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1.0
+            visible: control.showFolderSurface
+            preferredRendererType: Shape.CurveRenderer
+            z: 5
+
+            ShapePath {
+                fillColor: control.folderCoverColor
+                strokeWidth: 0
+
+                PathSvg {
+                    path: control.folderCoverPath()
+                }
+            }
+        }
+
+        Rectangle {
+            objectName: "thumbnailFrameOutline"
+
+            anchors.fill: parent
+            radius: control.radius
+            color: control.theme.surfaceClear
+            border.width: control.isFolder || control.imageReady ? 1 : 0
+            border.color: control.theme.hairline
+            z: 6
         }
     }
 

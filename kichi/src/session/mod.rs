@@ -9,6 +9,7 @@ pub mod download;
 mod download_naming;
 mod download_resume;
 pub(crate) mod file_cache;
+mod folder_thumbnail;
 mod folder_trail;
 mod identity;
 pub mod image_preview;

@@ -415,11 +415,13 @@ ItemDelegate {
                 Layout.fillHeight: true
                 spacing: 4
                 readonly property int extraCount: 1
+                                                    + (rowFolderBadge.visible ? 1 : 0)
                                                     + (rowTrashBadge.visible ? 1 : 0)
                                                     + (rowPlayingStatus.visible ? 1 : 0)
                                                     + (auditLabel.visible ? 1 : 0)
                 readonly property real extraWidth:
                     rowStarSlot.width
+                    + (rowFolderBadge.visible ? rowFolderBadge.implicitWidth : 0)
                     + (rowTrashBadge.visible ? rowTrashBadge.implicitWidth : 0)
                     + (rowPlayingStatus.visible ? rowPlayingStatus.implicitWidth : 0)
                     + (auditLabel.visible ? auditLabel.implicitWidth : 0)
@@ -439,6 +441,16 @@ ItemDelegate {
                     externallyHovered: mouseArea.containsMouse
                                        && row.pointerOver(nameLabel, mouseArea.mouseX,
                                                           mouseArea.mouseY)
+                }
+
+                KStatusBadge {
+                    id: rowFolderBadge
+                    objectName: "rowFolderBadge"
+
+                    visible: row.entry ? row.entry.kind === "folder" : false
+                    text: qsTr("文件夹")
+                    tone: "neutral"
+                    y: Math.round((nameLine.height - height) / 2)
                 }
 
                 KStatusBadge {

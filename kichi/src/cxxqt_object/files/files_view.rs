@@ -312,8 +312,10 @@ pub(crate) fn local_time_text(time: Option<chrono::DateTime<chrono::Utc>>) -> St
 /// 快照与本地索引条目不保存签名地址（`thumbnail_url` 反序列化为空），
 /// 冷启动只有本地缓存能立刻出图，不能等后台校准补回地址。
 fn has_thumbnail(entry: &FileEntry) -> bool {
-    if entry.kind != EntryKind::File {
-        return false;
+    // 目录先乐观尝试：后台按需在目录及最近的子目录里找图片 / 视频，
+    // 找不到会在 Rust 侧短时记住空结果，不会让每个委托反复扫描。
+    if entry.kind == EntryKind::Folder {
+        return true;
     }
     if !entry.thumbnail_url.is_empty() {
         return true;

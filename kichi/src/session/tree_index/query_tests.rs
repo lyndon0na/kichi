@@ -141,6 +141,39 @@ fn search_uses_the_normalized_name() {
 }
 
 #[test]
+fn folder_cover_candidates_prefer_direct_images_and_videos() {
+    with_store(|store| {
+        store
+            .with_conn(|conn| {
+                put_listing(
+                    conn,
+                    "show",
+                    &[
+                        file("notes", "notes.txt", "show"),
+                        file("music", "theme.flac", "show"),
+                        folder("season", "第一季", "show"),
+                        file("direct", "episode.mp4", "show"),
+                    ],
+                    true,
+                    100,
+                )?;
+                put_listing(
+                    conn,
+                    "season",
+                    &[file("nested", "poster.jpg", "season")],
+                    true,
+                    100,
+                )
+            })
+            .expect("写入");
+        let candidates = store
+            .with_conn(|conn| super::folder_cover_candidates(conn, "show", 8))
+            .expect("读取封面候选");
+        assert_eq!(names(&candidates), vec!["episode.mp4", "poster.jpg"]);
+    });
+}
+
+#[test]
 fn search_respects_the_limit() {
     with_store(|store| {
         store

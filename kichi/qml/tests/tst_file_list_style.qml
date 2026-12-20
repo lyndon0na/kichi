@@ -6,7 +6,7 @@ import "../trash"
 
 // 文件 / 回收站列表的新表格语言：
 // - 两页始终使用固定缩略图槽；
-// - 文件夹、空路径、下载失败都退回文件图标；
+// - 宽文件夹显示前盖叠图，小槽与失败图片退回文件图标；
 // - 视频保留常驻播放角标，播放加载时缩略图可取消；
 // - 回收站保持「名称 / 删除时间 / 大小」列序。
 TestCase {
@@ -23,6 +23,7 @@ TestCase {
         id: fakeBackend
 
         property string cachedUri: ""
+        property var folderCachedUris: []
         property int requestCount: 0
         property string requestedId: ""
         property bool playLoading: false
@@ -31,9 +32,14 @@ TestCase {
         property int cancelPlayCalls: 0
 
         signal thumbnailReady(string id, string path)
+        signal folderThumbnailsReady(string id, var paths)
 
         function thumbnailPath(id) {
             return cachedUri
+        }
+
+        function folderThumbnailPaths(id) {
+            return folderCachedUris
         }
 
         function requestThumbnail(id) {
@@ -144,6 +150,7 @@ TestCase {
         trashHeader = null
         filesPage = null
         fakeBackend.cachedUri = ""
+        fakeBackend.folderCachedUris = []
         fakeBackend.requestCount = 0
         fakeBackend.requestedId = ""
         fakeBackend.playLoading = false
@@ -231,7 +238,7 @@ TestCase {
         compare(star.visible, false)
     }
 
-    function test_folder_and_empty_thumbnail_fall_back_to_icon() {
+    function test_folder_without_media_uses_fallback_in_compact_slot() {
         thumbnail = thumbnailComponent.createObject(parent, {
             entry: {
                 id: "folder-thumb",
@@ -245,17 +252,214 @@ TestCase {
         })
         verify(thumbnail !== null)
         wait(30)
-        const image = findChild(thumbnail, "thumbnailImage")
-        const effect = findChild(thumbnail, "thumbnailEffect")
-        const maskShape = findChild(thumbnail, "thumbnailMaskShape")
-        verify(image !== null && effect !== null && maskShape !== null)
-        compare(image.visible, false)
-        compare(effect.visible, false)
-        compare(maskShape.radius, 3)
-        compare(maskShape.width, thumbnail.width)
-        compare(maskShape.height, thumbnail.height)
+
+        compare(thumbnail.imageReady, false)
         compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, true)
+        compare(findChild(thumbnail, "folderFrontCover").visible, false)
+        compare(findChild(thumbnail, "thumbnailTile0").visible, false)
         compare(fakeBackend.requestCount, 0)
+    }
+
+    function test_small_folder_slot_uses_fallback_without_tiles() {
+        fakeBackend.folderCachedUris = [Qt.resolvedUrl("../../assets/icons/hicolor/scalable/apps/kichi.svg")]
+        thumbnail = thumbnailComponent.createObject(parent, {
+            entry: {
+                id: "folder-cover",
+                name: "季度合集",
+                kind: "folder",
+                sizeText: "—",
+                modifiedText: "",
+                hasThumbnail: true,
+                video: false,
+                playable: false
+            }
+        })
+        verify(thumbnail !== null)
+        wait(30)
+
+        compare(thumbnail.imageReady, false)
+        compare(fakeBackend.requestCount, 0)
+        compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, true)
+        compare(findChild(thumbnail, "folderFrontCover").visible, false)
+        compare(findChild(thumbnail, "thumbnailTile0").visible, false)
+        compare(findChild(thumbnail, "videoBadge").visible, false)
+    }
+
+    function test_wide_folder_tucks_three_landscape_photos_into_pocket() {
+        const cover = Qt.resolvedUrl("../../assets/icons/hicolor/scalable/apps/kichi.svg")
+        fakeBackend.folderCachedUris = [cover, cover, cover, cover]
+        thumbnail = thumbnailComponent.createObject(parent, {
+            width: 220,
+            height: 140,
+            entry: {
+                id: "folder-covers",
+                name: "季度合集",
+                kind: "folder",
+                sizeText: "—",
+                modifiedText: "",
+                hasThumbnail: true,
+                video: false,
+                playable: false
+            }
+        })
+        verify(thumbnail !== null)
+
+        const tile0 = findChild(thumbnail, "thumbnailTile0")
+        const tile1 = findChild(thumbnail, "thumbnailTile1")
+        const tile2 = findChild(thumbnail, "thumbnailTile2")
+        const frontCover = findChild(thumbnail, "folderFrontCover")
+        verify(tile0 !== null && tile1 !== null && tile2 !== null
+               && frontCover !== null)
+        tryCompare(findChild(tile0, "thumbnailEffect"), "visible", true, 3000)
+        tryCompare(findChild(tile1, "thumbnailEffect"), "visible", true, 3000)
+        tryCompare(findChild(tile2, "thumbnailEffect"), "visible", true, 3000)
+
+        compare(thumbnail.localUris.length, 3, "目录缩略图最多三张")
+        compare(findChild(thumbnail, "thumbnailFrame").radius, 3)
+        compare(thumbnail.folderHasMedia, true)
+        compare(thumbnail.folderCoverTop, Math.round(thumbnail.height * 0.78))
+        compare(frontCover.visible, true)
+        compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, false)
+        fuzzyCompare(tile0.width / tile0.height, 1.5, 0.05, "目录缩略图保持 3:2 媒体比例")
+        fuzzyCompare(tile1.width / tile1.height, 1.5, 0.05)
+        fuzzyCompare(tile2.width / tile2.height, 1.5, 0.05)
+        fuzzyCompare(tile1.width, tile0.width, 0.01, "三张照片保持相同尺寸")
+        fuzzyCompare(tile2.width, tile0.width, 0.01)
+        fuzzyCompare(tile1.height, tile0.height, 0.01)
+        fuzzyCompare(tile2.height, tile0.height, 0.01)
+        verify(tile1.x > tile0.x, "后层照片从两侧错开露出")
+        verify(tile2.x < tile0.x)
+        verify(tile1.y < tile0.y)
+        verify(tile2.y < tile1.y, "后层照片逐层往上露出")
+        verify(tile1.rotation > 0, "后层照片略微旋转")
+        verify(tile2.rotation < 0)
+        verify(tile0.z > tile1.z && tile1.z > tile2.z, "前面的照片压在后面之上")
+        verify(frontCover.z > tile0.z, "前盖压住照片下沿")
+        const tiles = [tile0, tile1, tile2]
+        for (let index = 0; index < tiles.length; index += 1) {
+            const tile = tiles[index]
+            verify(tile.y + tile.height > thumbnail.folderCoverTop,
+                   "照片下沿应插进前盖后面")
+            verify(tile.y + tile.height <= thumbnail.height)
+            verify(tile.x >= 0)
+            verify(tile.x + tile.width <= thumbnail.width)
+        }
+    }
+
+    function test_two_folder_covers_stack_like_layers_tucked_in_pocket() {
+        const cover = Qt.resolvedUrl("../../assets/icons/hicolor/scalable/apps/kichi.svg")
+        fakeBackend.folderCachedUris = [cover, cover]
+        thumbnail = thumbnailComponent.createObject(parent, {
+            width: 220,
+            height: 140,
+            entry: {
+                id: "folder-two",
+                name: "两张封面",
+                kind: "folder",
+                sizeText: "—",
+                modifiedText: "",
+                hasThumbnail: true,
+                video: false,
+                playable: false
+            }
+        })
+        verify(thumbnail !== null)
+        wait(60)
+
+        const tile0 = findChild(thumbnail, "thumbnailTile0")
+        const tile1 = findChild(thumbnail, "thumbnailTile1")
+        const tile2 = findChild(thumbnail, "thumbnailTile2")
+        const frontCover = findChild(thumbnail, "folderFrontCover")
+        verify(tile0 !== null && tile1 !== null && tile2 !== null
+               && frontCover !== null)
+        compare(thumbnail.localUris.length, 2)
+        compare(tile0.visible, true)
+        compare(tile1.visible, true)
+        compare(tile2.visible, false)
+        fuzzyCompare(tile0.width / tile0.height, 1.5, 0.05)
+        fuzzyCompare(tile1.width / tile1.height, 1.5, 0.05)
+        fuzzyCompare(tile1.width, tile0.width, 0.01)
+        fuzzyCompare(tile1.height, tile0.height, 0.01)
+        verify(tile1.x > tile0.x)
+        verify(tile1.y < tile0.y)
+        verify(tile1.rotation > 0)
+        verify(tile0.z > tile1.z)
+        verify(frontCover.z > tile0.z)
+        verify(tile0.y + tile0.height > thumbnail.folderCoverTop)
+        verify(tile1.y + tile1.height > thumbnail.folderCoverTop)
+        verify(tile0.x >= 0)
+        verify(tile0.x + tile0.width <= thumbnail.width)
+        verify(tile1.x >= 0)
+        verify(tile1.x + tile1.width <= thumbnail.width)
+    }
+
+    function test_wide_folder_without_a_cover_keeps_empty_folder_pocket() {
+        thumbnail = thumbnailComponent.createObject(parent, {
+            width: 180,
+            height: 120,
+            entry: {
+                id: "folder-no-cover",
+                name: "空合集",
+                kind: "folder",
+                sizeText: "—",
+                modifiedText: "",
+                hasThumbnail: true,
+                video: false,
+                playable: false
+            }
+        })
+        verify(thumbnail !== null)
+        tryCompare(fakeBackend, "requestCount", 1, 3000)
+
+        compare(thumbnail.imageReady, true)
+        compare(findChild(thumbnail, "thumbnailTile0").visible, false)
+        compare(findChild(thumbnail, "thumbnailTile1").visible, false)
+        compare(findChild(thumbnail, "thumbnailTile2").visible, false)
+        compare(thumbnail.folderHasMedia, false)
+        compare(thumbnail.folderCoverTop, Math.round(thumbnail.height * 0.26))
+        compare(findChild(thumbnail, "folderFrontCover").visible, true)
+        compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, false)
+    }
+
+    function test_folder_failure_keeps_shell_without_tiles() {
+        const cover = Qt.resolvedUrl("../../assets/icons/hicolor/scalable/apps/kichi.svg")
+        fakeBackend.folderCachedUris = [cover]
+        thumbnail = thumbnailComponent.createObject(parent, {
+            width: 180,
+            height: 120,
+            entry: {
+                id: "folder-partial",
+                name: "部分可用",
+                kind: "folder",
+                sizeText: "—",
+                modifiedText: "",
+                hasThumbnail: true,
+                video: false,
+                playable: false
+            }
+        })
+        verify(thumbnail !== null)
+        tryCompare(findChild(thumbnail, "thumbnailTile0"), "visible", true, 3000)
+        fakeBackend.folderThumbnailsReady("folder-partial", [])
+
+        compare(thumbnail.localUris.length, 0)
+        compare(thumbnail.imageReady, true)
+        compare(findChild(thumbnail, "thumbnailTile0").visible, false)
+        compare(thumbnail.folderHasMedia, false)
+        compare(thumbnail.folderCoverTop, Math.round(thumbnail.height * 0.26))
+        compare(findChild(thumbnail, "folderFrontCover").visible, true)
+        compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, false)
+    }
+
+    function test_folder_row_carries_a_visible_folder_label() {
+        harness = harnessComponent.createObject(parent, { visible: true })
+        verify(harness !== null)
+        wait(30)
+
+        const badge = findChild(harness, "rowFolderBadge")
+        verify(badge !== null)
+        compare(badge.visible, true)
+        compare(badge.text, qsTr("文件夹"))
     }
 
     function test_files_page_uses_thumbnails_and_zero_row_spacing() {

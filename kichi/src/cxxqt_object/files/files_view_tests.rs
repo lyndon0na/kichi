@@ -90,6 +90,18 @@ fn qml_map_exposes_media_flags_but_not_the_remote_url() {
 }
 
 #[test]
+fn qml_map_marks_folders_as_thumbnail_candidates() {
+    let folder = entry("folder", EntryKind::Folder, 0, 1);
+    assert_eq!(
+        entry_map(&folder)
+            .get(&QString::from("hasThumbnail"))
+            .and_then(|value| value.value::<bool>()),
+        Some(true),
+        "目录由后端按需从内部媒体解析封面"
+    );
+}
+
+#[test]
 fn qml_map_marks_image_files_only() {
     let image = entry("cover.JPG", EntryKind::File, 10, 1);
     assert_eq!(

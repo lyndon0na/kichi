@@ -98,6 +98,7 @@ const QML_FILES: &[&str] = &[
     "qml/files/FilesPagePlayMenu.qml",
     "qml/files/FilesPageSearchBar.qml",
     "qml/files/FilesPageUploadDropArea.qml",
+    "qml/files/ThumbnailImageTile.qml",
     // 资料库与播放历史
     "qml/library/LibraryContextMenu.qml",
     "qml/library/LibraryDateSection.qml",

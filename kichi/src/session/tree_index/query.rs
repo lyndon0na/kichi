@@ -472,6 +472,36 @@ pub(super) fn starred(conn: &Connection, limit: usize) -> rusqlite::Result<Vec<F
     rows.collect()
 }
 
+/// 目录下最可能用作封面的图片 / 视频。
+///
+/// 直接子项优先，其次按修改时间取最近的候选。这里只返回节点元数据，
+/// 签名缩略图地址仍由会话层用文件详情接口补取，绝不进入索引。
+pub(super) fn folder_cover_candidates(
+    conn: &Connection,
+    folder_id: &str,
+    limit: usize,
+) -> rusqlite::Result<Vec<FileEntry>> {
+    if limit == 0 {
+        return Ok(Vec::new());
+    }
+    let sql = format!(
+        "WITH RECURSIVE cover(cover_id) AS ( \
+           SELECT id FROM nodes WHERE parent_id = ?1 AND trashed = 0 \
+           UNION \
+           SELECT n.id FROM nodes n JOIN cover c ON n.parent_id = c.cover_id \
+           WHERE n.trashed = 0 \
+         ) \
+         SELECT {NODE_COLUMNS} FROM nodes n JOIN cover c ON n.id = c.cover_id \
+         WHERE n.kind = 0 AND n.trashed = 0 AND n.visual = 1 \
+         ORDER BY CASE WHEN n.parent_id = ?1 THEN 0 ELSE 1 END, \
+                  n.modified_at DESC, n.name, n.id \
+         LIMIT ?2"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params![folder_id, limit as i64], row_to_entry)?;
+    rows.collect()
+}
+
 fn row_to_entry(row: &Row<'_>) -> rusqlite::Result<FileEntry> {
     let kind = match row.get::<_, i64>(3)? {
         1 => EntryKind::Folder,

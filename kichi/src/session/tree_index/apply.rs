@@ -22,8 +22,8 @@ use rusqlite::{params, Connection, Statement};
 pub(super) const UPSERT_NODE_SQL: &str = "
 INSERT INTO nodes (
   id, parent_id, name, norm_name, kind, size, created_at, modified_at,
-  md5, starred, trashed, duration, width, height
-) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL, NULL, NULL)
+  md5, starred, trashed, visual, duration, width, height
+) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, NULL, NULL, NULL)
 ON CONFLICT(id) DO UPDATE SET
   parent_id = excluded.parent_id,
   name = excluded.name,
@@ -35,6 +35,7 @@ ON CONFLICT(id) DO UPDATE SET
   md5 = excluded.md5,
   starred = excluded.starred,
   trashed = excluded.trashed,
+  visual = excluded.visual,
   deleted_at = NULL,
   duration = COALESCE(excluded.duration, nodes.duration),
   width = COALESCE(excluded.width, nodes.width),
@@ -46,8 +47,8 @@ ON CONFLICT(id) DO UPDATE SET
 const UPSERT_TRASH_NODE_SQL: &str = "
 INSERT INTO nodes (
   id, parent_id, name, norm_name, kind, size, created_at, modified_at,
-  md5, starred, trashed, deleted_at, duration, width, height
-) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 1, ?11, NULL, NULL, NULL)
+  md5, starred, trashed, deleted_at, visual, duration, width, height
+) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 1, ?11, ?12, NULL, NULL, NULL)
 ON CONFLICT(id) DO UPDATE SET
   parent_id = excluded.parent_id,
   name = excluded.name,
@@ -59,6 +60,7 @@ ON CONFLICT(id) DO UPDATE SET
   md5 = excluded.md5,
   starred = excluded.starred,
   trashed = 1,
+  visual = excluded.visual,
   deleted_at = excluded.deleted_at,
   duration = COALESCE(excluded.duration, nodes.duration),
   width = COALESCE(excluded.width, nodes.width),
@@ -153,6 +155,7 @@ pub(super) fn insert_entry(
         entry.md5,
         if entry.starred { 1_i64 } else { 0_i64 },
         if trashed { 1_i64 } else { 0_i64 },
+        visual_flag(entry),
     ])?;
     Ok(())
 }
@@ -216,8 +219,25 @@ fn insert_trash_entry(stmt: &mut Statement<'_>, entry: &TrashEntry) -> rusqlite:
         entry.entry.md5,
         if entry.entry.starred { 1_i64 } else { 0_i64 },
         unix(entry.deleted_at),
+        visual_flag(&entry.entry),
     ])?;
     Ok(())
+}
+
+fn visual_flag(entry: &FileEntry) -> i64 {
+    if entry.kind == EntryKind::File && (entry.video || visual_name_flag(&entry.name) != 0) {
+        1
+    } else {
+        0
+    }
+}
+
+fn visual_name_flag(name: &str) -> i64 {
+    if kichi_core::is_video_name(name) || kichi_core::is_image_name(name) {
+        1
+    } else {
+        0
+    }
 }
 
 /// 用服务端返回的完整回收站替换本地快照，并记录快照时间。
@@ -329,8 +349,9 @@ pub(super) fn apply_change(
         Change::Rename { id, name } => {
             if let Some(parent) = parent_of_id(&tx, id)? {
                 tx.execute(
-                    "UPDATE nodes SET name = ?2, norm_name = ?3 WHERE id = ?1",
-                    params![id, name, normalize_name(name)],
+                    "UPDATE nodes SET name = ?2, norm_name = ?3, \
+                     visual = CASE WHEN kind = 0 THEN ?4 ELSE 0 END WHERE id = ?1",
+                    params![id, name, normalize_name(name), visual_name_flag(name)],
                 )?;
                 touch_dir(&tx, &parent, &mut dirty)?;
             }

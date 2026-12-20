@@ -14,6 +14,7 @@ use super::file_cache::{self, MAX_AGE};
 const LABEL: &str = "缩略图缓存";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_THUMBNAIL_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_FOLDER_IMAGES: usize = 3;
 const SUFFIXES: &[&str] = &[".jpg", ".png", ".webp", ".gif", ".bmp", ".img"];
 
 pub fn base_dir() -> PathBuf {
@@ -27,6 +28,16 @@ pub fn find(id: &str) -> Option<PathBuf> {
 
 pub fn store(id: &str, bytes: &[u8]) -> Result<PathBuf, String> {
     store_in(&base_dir(), id, bytes)
+}
+
+/// 目录预览已缓存的媒体封面；顺序与卡片从左到右的格位一致。
+pub fn folder_paths(id: &str) -> Vec<PathBuf> {
+    folder_paths_in(&base_dir(), id)
+}
+
+/// 用本次找到的目录封面替换整组缓存。
+pub fn store_folder(id: &str, images: &[Vec<u8>]) -> Result<Vec<PathBuf>, String> {
+    store_folder_in(&base_dir(), id, images)
 }
 
 fn find_in(base: &Path, id: &str) -> Option<PathBuf> {
@@ -43,6 +54,51 @@ fn find_in(base: &Path, id: &str) -> Option<PathBuf> {
         let _ = fs::remove_file(path);
     }
     None
+}
+
+fn folder_paths_in(base: &Path, id: &str) -> Vec<PathBuf> {
+    (0..MAX_FOLDER_IMAGES)
+        .filter_map(|index| find_in(base, &folder_item_id(id, index)))
+        .collect()
+}
+
+fn store_folder_in(base: &Path, id: &str, images: &[Vec<u8>]) -> Result<Vec<PathBuf>, String> {
+    if images.is_empty() {
+        return Err("目录封面不能为空".to_owned());
+    }
+    file_cache::create_cache_dir(base, LABEL)?;
+    for index in 0..MAX_FOLDER_IMAGES {
+        remove_cache_item(base, &folder_item_id(id, index));
+    }
+    // 上一版把单张目录封面直接存在目录 id 下；重存时一并清理。
+    remove_cache_item(base, id);
+
+    let mut paths = Vec::new();
+    for (index, bytes) in images.iter().take(MAX_FOLDER_IMAGES).enumerate() {
+        match store_in(base, &folder_item_id(id, index), bytes) {
+            Ok(path) => paths.push(path),
+            Err(err) => {
+                for path in &paths {
+                    let _ = fs::remove_file(path);
+                }
+                return Err(err);
+            }
+        }
+    }
+    Ok(paths)
+}
+
+fn remove_cache_item(base: &Path, id: &str) {
+    let Some(stem) = cache_stem(id) else {
+        return;
+    };
+    for suffix in SUFFIXES {
+        let _ = fs::remove_file(base.join(format!("{stem}{suffix}")));
+    }
+}
+
+fn folder_item_id(folder_id: &str, index: usize) -> String {
+    format!("\0folder:{folder_id}:{index}")
 }
 
 fn store_in(base: &Path, id: &str, bytes: &[u8]) -> Result<PathBuf, String> {
@@ -163,6 +219,29 @@ mod tests {
         let new = store_in(&base, "id", PNG).expect("写 PNG");
         assert!(!old.exists());
         assert_eq!(find_in(&base, "id"), Some(new));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn folder_preview_replaces_all_slots_and_removes_the_old_single_cover() {
+        let base = temp_base("folder-preview");
+        store_in(&base, "folder", JPEG).expect("写旧单图");
+
+        let first = store_folder_in(
+            &base,
+            "folder",
+            &[JPEG.to_vec(), PNG.to_vec(), JPEG.to_vec()],
+        )
+        .expect("写三张目录封面");
+        assert_eq!(first.len(), 3);
+        assert_eq!(folder_paths_in(&base, "folder"), first);
+        assert!(find_in(&base, "folder").is_none(), "旧单图缓存应被替换");
+
+        let second =
+            store_folder_in(&base, "folder", &[PNG.to_vec(), JPEG.to_vec()]).expect("缩成两张");
+        assert_eq!(second.len(), 2);
+        assert_eq!(folder_paths_in(&base, "folder"), second);
+        assert!(!first[0].exists() && !first[1].exists() && !first[2].exists());
         let _ = fs::remove_dir_all(&base);
     }
 

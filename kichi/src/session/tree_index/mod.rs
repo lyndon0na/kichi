@@ -446,6 +446,16 @@ impl TreeIndex {
         self.store.with_conn(|conn| query::starred(conn, limit))
     }
 
+    /// 目录内可用于缩略图的图片 / 视频候选，直接子项优先。
+    pub(crate) fn folder_cover_candidates(
+        &self,
+        folder_id: &str,
+        limit: usize,
+    ) -> Result<Vec<FileEntry>, IndexError> {
+        self.store
+            .with_conn(|conn| query::folder_cover_candidates(conn, folder_id, limit))
+    }
+
     /// 全量建库的最后一步：单事务整库替换。
     ///
     /// 调用方已经把所有页收集在内存里；这里一旦开始就是原子操作，失败回滚后

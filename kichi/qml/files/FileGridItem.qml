@@ -55,7 +55,7 @@ ItemDelegate {
     readonly property bool detailVisible: detailDisplayText.length > 0
     readonly property bool detailHovered: detailVisible && detailClickable
                                              && mouseArea.containsMouse
-                                             && card.pointerOver(gridDetail,
+                                             && card.pointerOver(gridDetailRow,
                                                                  mouseArea.mouseX,
                                                                  mouseArea.mouseY)
 
@@ -342,7 +342,7 @@ ItemDelegate {
         const local = card.gridView ? card.gridView.mapToItem(card, x, y)
                                     : Qt.point(x, y)
         if (card.detailVisible && card.detailClickable
-                && card.pointerOver(gridDetail, local.x, local.y)) {
+                && card.pointerOver(gridDetailRow, local.x, local.y)) {
             card.detailRequested()
             return
         }
@@ -529,20 +529,29 @@ ItemDelegate {
                                                    mouseArea.mouseY)
         }
 
-        ElidedLabel {
-            id: gridDetail
-            objectName: "gridDetail"
+        RowLayout {
+            id: gridDetailRow
+            objectName: "gridDetailRow"
 
             visible: card.detailVisible
             Layout.fillWidth: true
             Layout.preferredHeight: card.detailVisible ? card.detailLineHeight : 0
-            text: card.detailDisplayText
-            font.pixelSize: card.detailPixelSize
-            color: card.detailClickable ? theme.accent : theme.textMuted
-            maximumLineCount: 1
-            elide: Text.ElideMiddle
-            verticalAlignment: Text.AlignVCenter
-            externallyHovered: card.detailHovered
+            spacing: 4
+
+            ElidedLabel {
+                id: gridDetail
+                objectName: "gridDetail"
+
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                text: card.detailDisplayText
+                font.pixelSize: card.detailPixelSize
+                color: card.detailClickable ? theme.accent : theme.textMuted
+                maximumLineCount: 1
+                elide: Text.ElideMiddle
+                verticalAlignment: Text.AlignVCenter
+                externallyHovered: card.detailHovered
+            }
         }
 
     }
