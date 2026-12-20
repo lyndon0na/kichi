@@ -11,19 +11,21 @@
 </p>
 
 <p align="center">
-  PikPak 的第三方 Linux 桌面客户端。
+  <strong>把 PikPak 搬进 Linux 桌面的第三方客户端。</strong><br>
+  云盘、离线任务、传输与播放，在同一个原生窗口里完成。
 </p>
-
-kichi 用 Rust + Qt 6（cxx-qt + QML）写成，界面跟随系统外观，目标是做成一个
-日常可用的原生桌面应用，而不是网页套壳。
-
-KDE 会话使用 `org.kde.desktop`（Breeze 外观，配色与强调色来自 Plasma）；
-其他桌面使用完全由 `QPalette` 驱动的 Fusion，并通过 XDG Desktop Portal 的
-`org.freedesktop.appearance` 读取系统深色偏好与强调色。源码运行、AppImage 和
-Flatpak 走同一套逻辑。
 
 > **非官方项目**：与 PikPak 官方没有任何关系。客户端使用第三方接口，接口随时可能变化；
 > 请自行确认使用方式符合服务条款，风险自负。
+
+kichi 是一个用 Rust 和 Qt 6（cxx-qt + QML）编写的 PikPak 第三方 Linux 桌面客户端。
+它的目标是一个日常可用的原生桌面应用，而不是网页套壳：云盘文件管理、离线任务、
+断点下载、上传、分享与视频播放都收在同一套界面里，并提供系统托盘、单实例运行
+和系统通知等桌面集成。
+
+预构建的 AppImage 与 Flatpak 发布在
+[GitHub Releases](https://github.com/lyndon0na/kichi/releases)，也可以
+[从源码构建](#构建)。
 
 <p align="center">
   <a href="docs/screenshots/main-window.webp">
@@ -31,6 +33,11 @@ Flatpak 走同一套逻辑。
   </a>
 </p>
 <p align="center"><sub>主界面与内嵌播放器</sub></p>
+
+界面尽量跟随系统外观：KDE 会话使用 `org.kde.desktop`（Breeze 外观，配色与强调色来自
+Plasma）；其他桌面使用完全由 `QPalette` 驱动的 Fusion，并通过 XDG Desktop Portal 的
+`org.freedesktop.appearance` 读取系统深色偏好与强调色。源码运行、AppImage 和
+Flatpak 走同一套逻辑。
 
 ## 功能
 
