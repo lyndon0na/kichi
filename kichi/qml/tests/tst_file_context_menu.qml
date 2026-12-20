@@ -76,12 +76,22 @@ TestCase {
         }
     }
 
+    QtObject {
+        id: menuClipboard
+        property int count: 3
+        property bool hasItems: true
+    }
+
     Component {
         id: menuComponent
         FilesPageMenu {}
     }
 
     property var menu: null
+    property int copySelectionSignals: 0
+    property int cutSelectionSignals: 0
+    property int pasteSignals: 0
+    property var clipboardSignalIds: []
 
     function init() {
         backend.fileActionIds = []
@@ -100,10 +110,27 @@ TestCase {
         backend.chooseDirCount = 0
         backend.chooseDirIds = []
         backend.pending = []
+        copySelectionSignals = 0
+        cutSelectionSignals = 0
+        pasteSignals = 0
+        clipboardSignalIds = []
         menu = menuComponent.createObject(parent, {
-            width: 600, height: 400, visible: true, backend: backend
+            width: 600, height: 400, visible: true, backend: backend,
+            selectionActionsAvailable: true, pasteAvailable: true,
+            clipboard: menuClipboard
         })
         verify(menu !== null, "FilesPageMenu 创建失败")
+        menu.copySelectionRequested.connect(function (ids) {
+            copySelectionSignals += 1
+            clipboardSignalIds = ids.slice()
+        })
+        menu.cutSelectionRequested.connect(function (ids) {
+            cutSelectionSignals += 1
+            clipboardSignalIds = ids.slice()
+        })
+        menu.pasteRequested.connect(function () {
+            pasteSignals += 1
+        })
     }
 
     function cleanup() {
@@ -390,5 +417,54 @@ TestCase {
                          Qt.point(20, 20), ["a", "b"], false)
         wait(60)
         verify(!findChild(menu, "propertiesItem").visible, "多选时没有单一属性可看")
+    }
+
+    function test_context_menu_offers_clipboard_actions_for_the_snapshot() {
+        menu.openContext({ id: "a", name: "a.mkv", kind: "file" },
+                         Qt.point(20, 20), ["a", "b"], false)
+        wait(60)
+        var copy = findChild(menu, "copyItem")
+        var cut = findChild(menu, "cutItem")
+        verify(copy !== null && copy.visible && copy.enabled)
+        verify(cut !== null && cut.visible && cut.enabled)
+        verify(copy.text.indexOf("2 项") >= 0, "文案带条数，实际：" + copy.text)
+
+        mouseClick(copy)
+        wait(40)
+        compare(copySelectionSignals, 1)
+        compare(clipboardSignalIds.join(","), "a,b")
+
+        menu.openContext({ id: "a", name: "a.mkv", kind: "file" },
+                         Qt.point(20, 20), ["a", "b"], false)
+        wait(60)
+        mouseClick(findChild(menu, "cutItem"))
+        wait(40)
+        compare(cutSelectionSignals, 1)
+        compare(clipboardSignalIds.join(","), "a,b")
+    }
+
+    function test_search_results_hide_clipboard_copy_and_cut() {
+        menu.openContext({ id: "a", name: "a.mkv", kind: "file" },
+                         Qt.point(20, 20), ["a"], true)
+        wait(60)
+        verify(!findChild(menu, "copyItem").visible)
+        verify(!findChild(menu, "cutItem").visible)
+    }
+
+    function test_blank_menu_pastes_the_clipboard_batch() {
+        menu.openBlankAt(Qt.point(20, 20))
+        wait(60)
+        var paste = findChild(menu, "pasteItem")
+        verify(paste !== null && paste.visible && paste.enabled)
+        compare(paste.text, qsTr("粘贴 3 项"))
+
+        mouseClick(paste)
+        wait(40)
+        compare(pasteSignals, 1)
+
+        menu.pasteAvailable = false
+        menu.openBlankAt(Qt.point(20, 20))
+        wait(60)
+        verify(!findChild(menu, "pasteItem").enabled)
     }
 }

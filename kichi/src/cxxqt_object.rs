@@ -1166,6 +1166,18 @@ pub mod qobject {
             target_name: QString,
         ) -> bool;
 
+        /// 从剪贴板源目录粘贴条目；`copy` = false 时剪切移动。
+        #[qinvokable]
+        #[cxx_name = "pasteEntries"]
+        fn paste_entries(
+            self: Pin<&mut Self>,
+            copy: bool,
+            ids: QStringList,
+            source_id: QString,
+            target_id: QString,
+            target_name: QString,
+        ) -> bool;
+
         /// 当前目录栈（根 → 当前）：`[{ id, name }]`，选择器据此确定起点
         #[qinvokable]
         #[cxx_name = "currentPath"]

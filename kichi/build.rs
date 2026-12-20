@@ -78,6 +78,7 @@ const QML_FILES: &[&str] = &[
     "qml/files/EntryRows.qml",
     "qml/files/FileActionDialogs.qml",
     "qml/files/FileActionLocks.qml",
+    "qml/files/FileClipboard.qml",
     "qml/files/FileDragPreview.qml",
     "qml/files/FileGridItem.qml",
     "qml/files/FileIcon.qml",

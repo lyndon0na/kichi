@@ -14,6 +14,7 @@ QtObject {
     property var selection: null
     property var fileList: null
     property var menu: null
+    property var clipboard: null
     property var flashTimer: null
     /// 当前视图真正显示的条目：普通目录或搜索结果。
     property var entries: []
@@ -71,6 +72,102 @@ QtObject {
                 folders.push(entry.id)
         }
         return folders
+    }
+
+    function clipboardBlocked() {
+        if (!ctl.backend || !ctl.clipboard || ctl.searching || ctl.navigationLocked
+                || ctl.backend.filesLoading === true)
+            return true
+        return typeof ctl.backend.authState !== "undefined"
+                && ctl.backend.authState !== "signedIn"
+    }
+
+    function selectionLocked(ids) {
+        const active = ctl.backend && ctl.backend.fileActionIds
+                       ? ctl.backend.fileActionIds : []
+        for (let i = 0; i < active.length; ++i) {
+            if (ids.indexOf(active[i]) >= 0)
+                return true
+        }
+        return false
+    }
+
+    /// 按显式快照或当前选择取条目；快照里有任何失效 / 未同步条目就整体拒绝，
+    /// 避免菜单写着“2 项”却只复制其中 1 项。
+    function clipboardSelection(ids) {
+        if (clipboardBlocked())
+            return null
+        const wanted = ids && ids.length > 0
+                ? ids.slice()
+                : (ctl.selection ? ctl.selection.idList() : [])
+        if (wanted.length === 0)
+            return null
+        const result = []
+        for (let i = 0; i < wanted.length; ++i) {
+            const entry = ctl.entryForId(wanted[i])
+            if (!entry || entry.inTrash === true || entry.pending === true)
+                return null
+            result.push(entry)
+        }
+        if (selectionLocked(wanted))
+            return null
+        return result
+    }
+
+    function canStageSelection(ids) {
+        return clipboardSelection(ids) !== null
+    }
+
+    /// 把当前多选快照放进应用内剪贴板。复制和剪切共用同一套可用性判断。
+    function stageSelection(mode, ids) {
+        const entries = clipboardSelection(ids)
+        if (!entries)
+            return false
+        ctl.clipboard.stage(mode, entries,
+                            String(ctl.backend.currentDirId || ""))
+        return true
+    }
+
+    function copySelection() {
+        return stageSelection("copy", null)
+    }
+
+    function cutSelection() {
+        return stageSelection("cut", null)
+    }
+
+    function copySelectionSnapshot(ids) {
+        return stageSelection("copy", ids)
+    }
+
+    function cutSelectionSnapshot(ids) {
+        return stageSelection("cut", ids)
+    }
+
+    function canPasteClipboard() {
+        if (clipboardBlocked() || !ctl.clipboard.hasItems
+                || typeof ctl.backend.pasteEntries !== "function")
+            return false
+        const target = String(ctl.backend.currentDirId || "")
+        if (!ctl.clipboard.canPaste(target))
+            return false
+        return !selectionLocked(ctl.clipboard.ids())
+    }
+
+    function pasteClipboard() {
+        if (clipboardBlocked() || !ctl.clipboard.hasItems
+                || typeof ctl.backend.pasteEntries !== "function"
+                || selectionLocked(ctl.clipboard.ids()))
+            return false
+        const crumbs = ctl.backend.breadcrumb ? ctl.backend.breadcrumb : []
+        const targetName = crumbs.length > 0
+                ? String(crumbs[crumbs.length - 1]) : qsTr("全部文件")
+        return ctl.backend.pasteEntries(
+                    ctl.clipboard.mode === "copy",
+                    ctl.clipboard.ids(),
+                    ctl.clipboard.sourceDirId,
+                    String(ctl.backend.currentDirId || ""),
+                    targetName) === true
     }
 
     // —— 目录导航（页面入口，细节在 FileNavigationState）——
@@ -264,6 +361,12 @@ QtObject {
 
     /// 文件操作结果回到界面：乐观模型已原位更新，移走 / 删掉的清空选择。
     function handleFileActionDone(action, ok, ids) {
+        if (ctl.clipboard) {
+            ctl.clipboard.consume(action, ok, ids || [])
+            if (ok && (action === "trash" || action === "delete"
+                       || action === "trashDelete"))
+                ctl.clipboard.removeIds(ids || [])
+        }
         if (action === "folder" && !ok
                 && (!ids || ids.length === 0 || ids.indexOf(ctl.createdFlashId) >= 0))
             ctl.clearCreatedFlash()
@@ -290,6 +393,21 @@ QtObject {
         if (ctrl && event.key === Qt.Key_A) {
             ctl.selection.selectAll(ctl.entries)
             event.accepted = true
+            return
+        }
+        if (ctrl && event.key === Qt.Key_C) {
+            if (ctl.copySelection())
+                event.accepted = true
+            return
+        }
+        if (ctrl && event.key === Qt.Key_X) {
+            if (ctl.cutSelection())
+                event.accepted = true
+            return
+        }
+        if (ctrl && event.key === Qt.Key_V) {
+            if (ctl.pasteClipboard())
+                event.accepted = true
             return
         }
         if (event.key === Qt.Key_Delete) {

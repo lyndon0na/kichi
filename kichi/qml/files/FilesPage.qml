@@ -27,6 +27,12 @@ Item {
         objectName: "fileSelection"
     }
 
+    // 文件页内部剪贴板：只在本次账号会话内有效，不读写系统剪贴板。
+    FileClipboard {
+        id: fileClipboard
+        objectName: "fileClipboard"
+    }
+
     // 内部拖拽移动：只在文件页当前目录可用。搜索 / 退出搜索过渡 / 列表加载中
     // 不启动拖拽；逐条目的写操作锁由控制器按 fileActionIds 检查。
     readonly property alias internalDrag: dragController
@@ -187,6 +193,7 @@ Item {
         selection: fileSelection
         fileList: page.activeFileView
         menu: filesMenu
+        clipboard: fileClipboard
         flashTimer: createdFlashTimer
         entries: page.displayEntries
         searching: page.showingSearchEntries
@@ -870,6 +877,9 @@ Item {
         id: filesMenu
         anchors.fill: parent
         backend: page.backend
+        clipboard: fileClipboard
+        selectionActionsAvailable: interaction.canStageSelection(filesMenu.targetIds)
+        pasteAvailable: interaction.canPasteClipboard()
         onPlayRequested: function (anchor) {
             // 右键菜单给的已经是窗口坐标，直接当清晰度菜单的锚点
             playMenu.anchorPoint = anchor
@@ -880,6 +890,13 @@ Item {
         onCopyRequested: function (entry, ids) {
             movePicker.openForCopy(entry, ids, interaction.folderIdsFor(ids))
         }
+        onCopySelectionRequested: function (ids) {
+            interaction.copySelectionSnapshot(ids)
+        }
+        onCutSelectionRequested: function (ids) {
+            interaction.cutSelectionSnapshot(ids)
+        }
+        onPasteRequested: interaction.pasteClipboard()
         onShareRequested: function (entry, ids) {
             shareDialog.openFor(entry, ids, page.shareNamesFor(ids))
         }
@@ -909,8 +926,10 @@ Item {
 
         function onChanged() {
             // 登出后旧账号的目录 id 不能留到下一次登录。
-            if (page.backend && page.backend.authState !== "signedIn")
+            if (page.backend && page.backend.authState !== "signedIn") {
                 interaction.clearSelectionMemory()
+                fileClipboard.clear()
+            }
             interaction.noteFilesRevision()
             if (page.holdingSearchEntries && page.backend
                     && !page.backend.filesLoading) {

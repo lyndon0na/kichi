@@ -15,6 +15,9 @@ Item {
     id: root
 
     property var backend: null
+    property var clipboard: null
+    property bool selectionActionsAvailable: false
+    property bool pasteAvailable: false
 
     // 当前操作的条目（右键菜单打开时记下）
     property var target: null
@@ -53,6 +56,9 @@ Item {
     signal revealFolderRequested(var entry)
     signal moveRequested(var entry, var ids)
     signal copyRequested(var entry, var ids)
+    signal copySelectionRequested(var ids)
+    signal cutSelectionRequested(var ids)
+    signal pasteRequested()
     signal shareRequested(var entry, var ids)
     // 空白菜单的「刷新」交给页面：页面要先记住滚动位置
     signal refreshRequested()
@@ -226,6 +232,34 @@ Item {
         }
 
         MenuItem {
+            objectName: "cutItem"
+            text: root.targetCount > 1
+                  ? qsTr("剪切（%1 项）").arg(root.targetCount)
+                  : qsTr("剪切")
+            visible: !root.fromSearch && !root.targetInTrash
+            enabled: root.selectionActionsAvailable && root.backend !== null
+                     && !root.backend.filesLoading
+                     && !locks.any(root.targetIds)
+            onTriggered: root.cutSelectionRequested(root.targetIds)
+        }
+
+        MenuItem {
+            objectName: "copyItem"
+            text: root.targetCount > 1
+                  ? qsTr("复制（%1 项）").arg(root.targetCount)
+                  : qsTr("复制")
+            visible: !root.fromSearch && !root.targetInTrash
+            enabled: root.selectionActionsAvailable && root.backend !== null
+                     && !root.backend.filesLoading
+                     && !locks.any(root.targetIds)
+            onTriggered: root.copySelectionRequested(root.targetIds)
+        }
+
+        MenuSeparator {
+            visible: !root.fromSearch && !root.targetInTrash
+        }
+
+        MenuItem {
             text: root.targetCount > 1
                   ? qsTr("移动到…（%1 项）").arg(root.targetCount)
                   : qsTr("移动到…")
@@ -293,6 +327,17 @@ Item {
         objectName: "fileBlankMenu"
         parent: Overlay.overlay
         width: 180
+
+        MenuItem {
+            objectName: "pasteItem"
+            text: root.clipboard && root.clipboard.count > 1
+                  ? qsTr("粘贴 %1 项").arg(root.clipboard.count)
+                  : qsTr("粘贴")
+            enabled: root.pasteAvailable
+            onTriggered: root.pasteRequested()
+        }
+
+        MenuSeparator {}
 
         MenuItem {
             text: qsTr("新建文件夹…")

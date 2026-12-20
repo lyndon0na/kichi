@@ -1,7 +1,7 @@
 //! 文件页的移动 / 复制写操作。
 //!
-//! 移动先在当前目录乐观移除，复制不动源列表；两者都只锁定源条目，
-//! 目标目录在成功后标记为过期，下次进入时校准。
+//! 常规移动先在当前目录乐观移除，复制不动源列表；跨目录粘贴不触碰目标列表，
+//! 成功后同时标记源目录与目标目录过期。所有入口都只锁定源条目。
 
 use std::pin::Pin;
 
@@ -17,6 +17,39 @@ use super::qobject;
 use crate::session::tree_index::Change;
 use crate::session::Failure;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TransferBehavior {
+    remove_optimistically: bool,
+    invalidate_source: bool,
+}
+
+fn transfer_action(copy: bool) -> &'static str {
+    if copy {
+        "copy"
+    } else {
+        "move"
+    }
+}
+
+fn transfer_behavior(action: &str, pasted: bool) -> TransferBehavior {
+    TransferBehavior {
+        remove_optimistically: action == "move" && !pasted,
+        invalidate_source: pasted && action == "move",
+    }
+}
+
+fn transfer_source_dir<'a>(current: &'a str, pasted_source: Option<&'a str>) -> &'a str {
+    pasted_source.unwrap_or(current).trim()
+}
+
+fn same_directory(source: &str, target: &str) -> bool {
+    source.trim() == target.trim()
+}
+
+fn rejects_same_directory(action: &str, pasted: bool) -> bool {
+    action == "move" || !pasted
+}
+
 impl qobject::Kichi {
     /// 把条目移动到目标文件夹。空目标 id = 根目录。
     pub fn move_entries(
@@ -26,7 +59,7 @@ impl qobject::Kichi {
         target_name: QString,
     ) -> bool {
         self.as_mut()
-            .transfer_entries("move", ids, target_id, target_name)
+            .transfer_entries("move", ids, target_id, target_name, None)
     }
 
     /// 把条目复制到目标文件夹。空目标 id = 根目录。
@@ -37,7 +70,26 @@ impl qobject::Kichi {
         target_name: QString,
     ) -> bool {
         self.as_mut()
-            .transfer_entries("copy", ids, target_id, target_name)
+            .transfer_entries("copy", ids, target_id, target_name, None)
+    }
+
+    /// 从显式源目录粘贴条目。目标列表不包含源条目，因此不做乐观移除。
+    pub fn paste_entries(
+        mut self: Pin<&mut Self>,
+        copy: bool,
+        ids: QStringList,
+        source_id: QString,
+        target_id: QString,
+        target_name: QString,
+    ) -> bool {
+        let action = transfer_action(copy);
+        self.as_mut().transfer_entries(
+            action,
+            ids,
+            target_id,
+            target_name,
+            Some(source_id.to_string()),
+        )
     }
 
     /// 移动 / 复制共用的收尾。移动先在源目录移除条目；复制不动源列表。
@@ -47,8 +99,12 @@ impl qobject::Kichi {
         ids: QStringList,
         target_id: QString,
         target_name: QString,
+        pasted_source: Option<String>,
     ) -> bool {
         let ids = clean_ids(ids);
+        let pasted_source = pasted_source.map(|id| id.trim().to_owned());
+        let pasted = pasted_source.is_some();
+        let behavior = transfer_behavior(action, pasted);
         let Some(action_id) = self
             .as_mut()
             .begin_file_action(&ids, FileActionDomain::Files)
@@ -108,11 +164,17 @@ impl qobject::Kichi {
             .last()
             .map(|crumb| crumb.id.clone())
             .unwrap_or_default();
-        if target == current {
+        let source = transfer_source_dir(&current, pasted_source.as_deref());
+        if same_directory(source, &target) && rejects_same_directory(action, pasted) {
+            let message = if pasted {
+                "目标就是源文件夹，请选择其它文件夹"
+            } else {
+                "目标就是当前文件夹，请选择其它文件夹"
+            };
             self.as_mut().fail_file_action(
                 action_id,
                 action,
-                Failure::Other("目标就是当前文件夹，请选择其它文件夹".into()),
+                Failure::Other(message.into()),
             );
             return false;
         }
@@ -152,7 +214,9 @@ impl qobject::Kichi {
         }
 
         let subject = item_subject(&ids, self.as_ref().rust().entry_name(&ids[0]));
-        if action == "move" && !self.as_mut().optimistic_remove_entries(action_id, &ids) {
+        if behavior.remove_optimistically
+            && !self.as_mut().optimistic_remove_entries(action_id, &ids)
+        {
             self.as_mut().fail_file_action(
                 action_id,
                 action,
@@ -163,6 +227,7 @@ impl qobject::Kichi {
         let session = self.backend.session.clone();
         let target_for_thread = target.clone();
         let target_for_cache = target;
+        let source_for_cache = source.to_owned();
         let target_label_for_message = target_label.clone();
         self.as_mut().set_file_action_message(
             action_id,
@@ -193,8 +258,20 @@ impl qobject::Kichi {
                     if action == "move" {
                         qichi.as_mut().commit_file_mutation(action_id);
                     }
+                    if behavior.invalidate_source {
+                        if let Some(source) = pasted_source.as_deref() {
+                            qichi.as_mut().mark_file_dir_stale(source);
+                        }
+                    }
                     // 目标目录里新增了条目；下次进入先显示旧快照，再立即后台校准。
                     qichi.as_mut().mark_file_dir_stale(&target_for_cache);
+                    let current = qichi.as_ref().rust().current_dir_id.to_string();
+                    let refresh_current = pasted
+                        && (current == target_for_cache
+                            || (action == "move" && current == source_for_cache));
+                    if refresh_current {
+                        qichi.as_mut().refresh_files_background();
+                    }
                     qichi.as_mut().end_file_action(
                         action_id,
                         action,
@@ -210,5 +287,51 @@ impl qobject::Kichi {
             },
         );
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paste_uses_explicit_source_and_does_not_remove_target_rows_optimistically() {
+        assert_eq!(transfer_action(false), "move");
+        assert_eq!(transfer_action(true), "copy");
+
+        let behavior = transfer_behavior("move", true);
+        assert!(!behavior.remove_optimistically);
+        assert!(behavior.invalidate_source);
+        assert!(!transfer_behavior("copy", true).invalidate_source);
+
+        let current = "target";
+        let source = " source ";
+        assert_eq!(transfer_source_dir(current, Some(source)), "source");
+        assert!(!same_directory(
+            transfer_source_dir(current, Some(source)),
+            current
+        ));
+        assert!(same_directory(
+            transfer_source_dir(current, Some(" target ")),
+            current
+        ));
+        assert!(
+            !rejects_same_directory("copy", true),
+            "复制粘贴允许在同一目录生成副本"
+        );
+        assert!(rejects_same_directory("copy", false));
+        assert!(rejects_same_directory("move", true));
+    }
+
+    #[test]
+    fn regular_transfer_keeps_current_directory_semantics() {
+        let move_behavior = transfer_behavior("move", false);
+        assert!(move_behavior.remove_optimistically);
+        assert!(!move_behavior.invalidate_source);
+
+        let copy_behavior = transfer_behavior("copy", false);
+        assert!(!copy_behavior.remove_optimistically);
+        assert!(!copy_behavior.invalidate_source);
+        assert_eq!(transfer_source_dir(" current ", None), "current");
     }
 }
