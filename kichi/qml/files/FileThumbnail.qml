@@ -48,17 +48,35 @@ Item {
     readonly property KTheme theme: KTheme { parent: control }
     readonly property color folderCoverColor: Qt.tint(
         theme.surfaceRaised,
-        Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16))
+        Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b,
+                theme.darkMode ? 0.28 : 0.22))
+    readonly property color folderCoverEdgeColor: Qt.rgba(
+        theme.accent.r, theme.accent.g, theme.accent.b,
+        theme.darkMode ? 0.58 : 0.44)
     readonly property color folderPhotoBackdrop: theme.surfaceRaised
     readonly property color folderPhotoOutline: theme.hairline
 
     readonly property bool folderHasMedia: isFolder && localUris.length > 0
     readonly property int folderCoverTop: Math.round(
         height * (folderHasMedia ? 0.78 : 0.26))
-    readonly property int folderCoverTabRise: Math.max(4, Math.round(height * 0.04))
+    readonly property int folderCoverTabRise:
+        Math.max(4, Math.round(height * 0.04)) * 2
     readonly property int folderCoverTabWidth: Math.round(width * 0.30)
-    readonly property int folderCoverShoulder: Math.round(width * 0.06)
+    readonly property int folderCoverShoulder: Math.round(width * 0.08)
     readonly property int folderCoverCorner: Math.max(1, radius - 1)
+    readonly property int folderPageInset: Math.max(4, Math.round(width * 0.055))
+    readonly property int folderPageRise:
+        folderCoverTabRise + Math.max(6, Math.round(height * 0.10))
+    readonly property int folderPageBaseTop: Math.round(height * 0.26)
+    readonly property int folderPageTop: folderPageBaseTop - folderPageRise
+    readonly property int folderPageRadius: Math.max(2, radius - 2)
+    readonly property color folderPageColor: Qt.tint(
+        theme.surfaceRaised,
+        Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b,
+                theme.darkMode ? 0.13 : 0.08))
+    readonly property color folderPageEdgeColor: Qt.rgba(
+        theme.accent.r, theme.accent.g, theme.accent.b,
+        theme.darkMode ? 0.36 : 0.28)
 
     readonly property real folderPhotoWidth: width * 0.66
     readonly property real folderPhotoHeight: folderPhotoWidth / 1.5
@@ -130,6 +148,27 @@ Item {
                 + " L " + corner + " " + height
                 + " Q 0 " + height + " 0 " + (height - corner)
                 + " Z"
+    }
+
+    function folderCoverOutlinePath() {
+        const corner = folderCoverCorner
+        const top = folderCoverTop - folderCoverTabRise
+        const tabEnd = folderCoverTabWidth
+        const shoulderEnd = tabEnd + folderCoverShoulder
+        return "M " + width + " " + folderCoverTop
+                + " L " + width + " " + (height - corner)
+                + " Q " + width + " " + height + " " + (width - corner)
+                + " " + height
+                + " L " + corner + " " + height
+                + " Q 0 " + height + " 0 " + (height - corner)
+                + " L 0 " + folderCoverTop
+                + " L 0 " + top
+                + " L " + tabEnd + " " + top
+                + " C " + (tabEnd + folderCoverShoulder * 0.38) + " " + top
+                + " " + (tabEnd + folderCoverShoulder * 0.62) + " "
+                + (top + folderCoverTabRise * 0.46)
+                + " " + shoulderEnd + " " + folderCoverTop
+                + " L " + width + " " + folderCoverTop
     }
 
     function normalizedUris(paths) {
@@ -241,6 +280,21 @@ Item {
         layer.enabled: control.showFolderSurface && control.localUris.length > 1
         layer.samples: 4
 
+        Rectangle {
+            objectName: "folderInnerPage"
+
+            visible: control.showFolderSurface && !control.folderHasMedia
+            x: control.folderPageInset
+            y: control.folderPageTop
+            width: control.width - control.folderPageInset * 2
+            height: control.height - control.folderPageTop - control.folderPageInset
+            radius: control.folderPageRadius
+            color: control.folderPageColor
+            border.width: 1
+            border.color: control.folderPageEdgeColor
+            z: control.folderHasMedia ? 0 : 4.5
+        }
+
         ThumbnailImageTile {
             id: tile0
             objectName: "thumbnailTile0"
@@ -321,6 +375,24 @@ Item {
         }
 
         Shape {
+            objectName: "folderBackCover"
+
+            anchors.fill: parent
+            visible: control.showFolderSurface
+            preferredRendererType: Shape.CurveRenderer
+            z: 4
+
+            ShapePath {
+                fillColor: control.folderCoverColor
+                strokeWidth: 0
+
+                PathSvg {
+                    path: control.folderCoverPath()
+                }
+            }
+        }
+
+        Shape {
             objectName: "folderFrontCover"
 
             anchors.fill: parent
@@ -334,6 +406,16 @@ Item {
 
                 PathSvg {
                     path: control.folderCoverPath()
+                }
+            }
+
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: control.folderCoverEdgeColor
+                strokeWidth: 1
+
+                PathSvg {
+                    path: control.folderCoverOutlinePath()
                 }
             }
         }

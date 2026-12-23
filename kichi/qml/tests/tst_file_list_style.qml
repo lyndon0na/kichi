@@ -322,6 +322,17 @@ TestCase {
         compare(frame.layer.samples, 4)
         compare(thumbnail.folderHasMedia, true)
         compare(thumbnail.folderCoverTop, Math.round(thumbnail.height * 0.78))
+        compare(thumbnail.folderCoverTabRise, 12, "标签页凸起保持旧版的两倍")
+        compare(thumbnail.folderCoverTabWidth, 66)
+        compare(thumbnail.folderCoverShoulder, 18)
+        const page = findChild(thumbnail, "folderInnerPage")
+        compare(thumbnail.folderPageTop,
+                Math.round(thumbnail.height * 0.26) - thumbnail.folderPageRise,
+                "有缩略图时内页位置与空目录一致")
+        compare(page.y, thumbnail.folderPageTop)
+        compare(page.height,
+                thumbnail.height - thumbnail.folderPageTop - thumbnail.folderPageInset)
+        compare(page.visible, false, "有预览图时不显示内页")
         compare(frontCover.visible, true)
         compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, false)
         fuzzyCompare(tile0.width / tile0.height, 1.5, 0.05, "目录缩略图保持 3:2 媒体比例")
@@ -421,6 +432,18 @@ TestCase {
         compare(findChild(thumbnail, "thumbnailTile2").visible, false)
         compare(thumbnail.folderHasMedia, false)
         compare(thumbnail.folderCoverTop, Math.round(thumbnail.height * 0.26))
+        const page = findChild(thumbnail, "folderInnerPage")
+        const backCover = findChild(thumbnail, "folderBackCover")
+        const frontCover = findChild(thumbnail, "folderFrontCover")
+        verify(page !== null)
+        verify(backCover !== null && frontCover !== null)
+        compare(page.visible, true)
+        verify(page.z > backCover.z && page.z < frontCover.z,
+               "内页要夹在后盖和带标签页的前盖之间")
+        verify(page.y < thumbnail.folderCoverTop - thumbnail.folderCoverTabRise,
+               "内页顶边要高于标签页")
+        verify(page.x > 0 && page.x + page.width < thumbnail.width,
+               "内页两侧要收在前盖里面")
         compare(findChild(thumbnail, "folderFrontCover").visible, true)
         compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, false)
         compare(findChild(thumbnail, "thumbnailFrame").layer.enabled, false,
@@ -457,15 +480,12 @@ TestCase {
         compare(findChild(thumbnail, "thumbnailFallbackIcon").visible, false)
     }
 
-    function test_folder_row_carries_a_visible_folder_label() {
+    function test_folder_row_has_no_folder_label() {
         harness = harnessComponent.createObject(parent, { visible: true })
         verify(harness !== null)
         wait(30)
 
-        const badge = findChild(harness, "rowFolderBadge")
-        verify(badge !== null)
-        compare(badge.visible, true)
-        compare(badge.text, qsTr("文件夹"))
+        verify(findChild(harness, "rowFolderBadge") === null)
     }
 
     function test_files_page_uses_thumbnails_and_zero_row_spacing() {
